@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.6
+// @version      5.7
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -17,7 +17,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.6';
+    const SCRIPT_VERSION = '5.7';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
@@ -721,7 +721,7 @@
         origin.innerHTML =
             '<div style="font-weight:600;margin-bottom:4px;">关于原版与二次修改</div>'
             + '<div>标注「' + BUILD_LABEL + '」的是原版插件，开源仓库为 <a href="' + REPO_URL + '" target="_blank" rel="noopener" style="color:#2f80ed;">' + REPO_URL + '</a>。</div>'
-            + '<div style="margin-top:4px;opacity:.85;">其它名称或版本均为二次修改版本，由各自的修改者维护与负责；如基于本插件修改后发布，请保留上面的原仓库地址，方便大家找到原版与后续更新。</div>'
+            + '<div style="margin-top:4px;opacity:.85;">其它名称或版本均为二次修改版本，由各自的修改者维护与负责。</div>'
             + '<div style="margin-top:4px;opacity:.85;">我们允许并鼓励二次修改，具体要求可参考 <a href="' + README_URL + '" target="_blank" rel="noopener" style="color:#2f80ed;">原项目 README</a>。</div>';
         body.appendChild(origin);
 

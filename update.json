@@ -1,6 +1,6 @@
 {
-  "version": "5.6",
+  "version": "5.7",
   "date": "2026-12-25",
-  "notes": "介绍页新增原版仓库与温和的二次修改说明，具体约定统一移至 README；点击更新后明确提示安装并刷新网页生效。",
+  "notes": "介绍页展示原版仓库与温和的二次修改说明，具体约定统一移至 README；点击更新后明确提示安装并刷新网页生效。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }
