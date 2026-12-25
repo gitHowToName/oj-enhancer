@@ -37,7 +37,7 @@ OJ-Enhancer/
 1. **油猴原生更新**：脚本头部已声明 `@version`、`@updateURL`、`@downloadURL`，开启油猴自动更新后即可按版本自动提示升级。
 2. **脚本内检查**：每 12 小时读取一次 `update.json`，发现新版本会在右上角弹出提示横幅，点击「立即更新」即可；也可在 OJ 页面按 `Ctrl+Shift+U`，或在介绍弹窗里点「检查更新」。
 
-> 默认更新源已绑定 GitHub 仓库 `OJ-Enhancer/oj-enhancer` 的 `main` 分支（GitHub 原生 raw 地址）。需先把本目录推送到该公开仓库，自动更新才会生效；若使用别的仓库名，请按下方说明替换。也可点击介绍弹窗底部的小字「设置更新源」临时自定义地址。
+> 默认更新源已绑定 GitHub 仓库 `gitHowToName/oj-enhancer` 的 `main` 分支（GitHub 原生 raw 地址）。需先把本目录推送到该公开仓库，自动更新才会生效；若使用别的仓库名，请按下方说明替换。也可点击介绍弹窗底部的小字「设置更新源」临时自定义地址。
 
 ### 发布新版本（维护者）
 
@@ -47,19 +47,19 @@ OJ-Enhancer/
 
 ### 部署 / 更换 GitHub 仓库
 
-默认更新地址集中在 4 处，全部指向 `https://raw.githubusercontent.com/OJ-Enhancer/oj-enhancer/main/`：
+默认更新地址集中在 4 处，全部指向 `https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/`：
 - `oj-enhancer.user.js` 头部 `@updateURL`、`@downloadURL`
 - `oj-enhancer.user.js` 内 `UPDATE_MANIFEST_URL`
 - `update.json` 内 `download`
 
-把其中的 `OJ-Enhancer/oj-enhancer` 整体替换为你的 GitHub 用户名与仓库名，然后创建同名公开仓库并推送：
+把其中的 `gitHowToName/oj-enhancer` 整体替换为你的 GitHub 用户名与仓库名，然后创建同名公开仓库并推送：
 
 ```bash
 git init
 git add .
 git commit -m "Initial release of OJ Enhancer v5.0"
 git branch -M main
-git remote add origin https://github.com/OJ-Enhancer/oj-enhancer.git
+git remote add origin https://github.com/gitHowToName/oj-enhancer.git
 git push -u origin main
 ```
 

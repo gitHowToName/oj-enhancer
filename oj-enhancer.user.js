@@ -7,8 +7,8 @@
 // @match        https://*/*
 // @grant        none
 // @run-at       document-start
-// @updateURL    https://raw.githubusercontent.com/OJ-Enhancer/oj-enhancer/main/oj-enhancer.user.js
-// @downloadURL  https://raw.githubusercontent.com/OJ-Enhancer/oj-enhancer/main/oj-enhancer.user.js
+// @updateURL    https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js
+// @downloadURL  https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js
 // ==/UserScript==
 
 // ============================================================
@@ -766,7 +766,7 @@
     // 2) 内置检查：读取 update.json，发现新版本弹横幅提示，一键打开新脚本安装。
     // 发布新版本时只需更新根目录 oj-enhancer.user.js 与 update.json 的 version。
     // 若部署到自己的仓库，可在控制台执行 localStorage.setItem('ojEnh_updateUrl', '你的 update.json 地址') 覆盖。
-    const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/OJ-Enhancer/oj-enhancer/main/update.json';
+    const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update.json';
     const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
     function compareVersion(a, b) {
