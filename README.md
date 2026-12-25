@@ -8,7 +8,7 @@
 
 ```
 OJ-Enhancer/
-├── oj-enhancer.user.js      # 主脚本（v5.0，通用测试版）
+├── oj-enhancer.user.js      # 主脚本（v5.1，通用测试版）
 ├── update.json              # 自动更新版本清单
 ├── LICENSE                  # GPL-3.0 许可证全文
 ├── README.md                # 本说明
@@ -22,11 +22,13 @@ OJ-Enhancer/
 2. 双击运行 `installer/install.bat`。
 3. 脚本会自动：
    - 定位本目录下的 `oj-enhancer.user.js`；
-   - 检测已安装的 Microsoft Edge / Google Chrome（两个都有时让你选一个）；
+   - 检测已安装的 Microsoft Edge / Google Chrome / Mozilla Firefox（多个时让你选一个）；
    - 检测是否已安装 Tampermonkey（油猴），未安装则打开对应官方商店页；
    - 自动用浏览器打开本地脚本文件，由油猴弹出安装确认。
 
 > **说明**：浏览器出于安全策略，禁止任何程序静默安装扩展，因此「点击商店的获取」和「点击油猴的安装确认」这两下必须由本人点一次，无法全自动绕过。其余检测、打开、导入步骤均由安装器自动完成，不需要手动复制粘贴代码。
+
+> **温和提示**：选择 Google Chrome 时，油猴需从 Google 官方商店获取；若商店页打开缓慢或失败，可检查网络是否能访问 Google 服务，或改用 Edge / Firefox，效果完全一样。若三个浏览器都未检测到，安装器会请你手动输入浏览器可执行文件的完整路径；不太建议用 360、搜狗等浏览器，它们对油猴扩展的支持通常不完善，Windows 下优先推荐 Microsoft Edge。
 
 手动安装也可以：先在浏览器装好 Tampermonkey，再把 `oj-enhancer.user.js` 拖进浏览器窗口，点击安装。
 
@@ -41,9 +43,11 @@ OJ-Enhancer/
 
 ### 发布新版本（维护者）
 
-1. 修改 `oj-enhancer.user.js` 头部 `@version` 与脚本内 `SCRIPT_VERSION`，改为新版本号。
-2. 同步更新 `update.json` 中的 `version`、`date`、`notes`。
-3. 把这两个文件推送到仓库 `main` 分支即可，无需重新安装脚本。
+> **重要**：只要修改了脚本、安装器或说明文案，就**必须递增版本号**并同步 `update.json`，否则已安装的用户不会收到自动更新（油猴原生更新按 `@version` 比较，脚本内检查按 `update.json` 的 `version` 比较）。
+
+1. 递增 `oj-enhancer.user.js` 头部 `@version` 与脚本内 `SCRIPT_VERSION`（两者保持一致）。
+2. 同步更新 `update.json` 中的 `version`、`date`、`notes`（`version` 必须与 `@version` 一致）。
+3. 把改动推送到仓库 `main` 分支即可，无需重新安装脚本。
 
 ### 部署 / 更换 GitHub 仓库
 
@@ -57,7 +61,7 @@ OJ-Enhancer/
 ```bash
 git init
 git add .
-git commit -m "Initial release of OJ Enhancer v5.0"
+git commit -m "Initial release of OJ Enhancer v5.1"
 git branch -M main
 git remote add origin https://github.com/gitHowToName/oj-enhancer.git
 git push -u origin main

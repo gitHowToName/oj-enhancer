@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.0
+// @version      5.1
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -24,7 +24,7 @@
 
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：只在检测到 HUSTOJ 特征时启动，避免影响其它网站。
-    const SCRIPT_VERSION = '5.0';
+    const SCRIPT_VERSION = '5.1';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const BASE = location.pathname.replace(/[^/]*$/, '') || './';

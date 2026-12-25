@@ -1,6 +1,6 @@
 {
-  "version": "5.0",
+  "version": "5.1",
   "date": "2026-12-25",
-  "notes": "版本号升级至 v5.0，版本标识改为「通用测试版」；默认更新源绑定 GitHub 仓库，设置更新源按钮改为小号次级样式。",
+  "notes": "一键安装器新增 Firefox 支持与自定义浏览器路径，优化 Chrome 网络与浏览器选择提示文案；修复版本号漏升问题，恢复自动更新推送。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }
