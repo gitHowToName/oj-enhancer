@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.2
+// @version      5.3
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -23,19 +23,94 @@
     'use strict';
 
     // ==================== 站点识别与通用路径 ====================
-    // 不绑定任何固定域名：只在检测到 HUSTOJ 特征时启动，避免影响其它网站。
-    const SCRIPT_VERSION = '5.2';
+    // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
+    // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
+    const SCRIPT_VERSION = '5.3';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const BASE = location.pathname.replace(/[^/]*$/, '') || './';
 
+    // HUSTOJ 各模板共有的路由名：任何页面的导航栏/脚本里都会出现若干个
+    const HUSTOJ_ROUTES = [
+        'submitpage.php', 'problemset.php', 'problem.php', 'status.php', 'status-ajax.php',
+        'ranklist.php', 'contest.php', 'category.php', 'faqs.php', 'userinfo.php',
+        'problem_list.php', 'submit.php', 'reinfo.php', 'ceinfo.php', 'vcode.php',
+        'loginpage.php', 'login.php', 'registerpage.php', 'lostpassword.php', 'csrf.php'
+    ];
+    // 直接命中即基本可确认的 HUSTOJ 页面文件名
+    const HUSTOJ_PAGE_RE = /(?:^|\/)(?:submitpage|problemset|problem|status-ajax|reinfo|ceinfo|contest|userinfo|problem_list|ranklist|category|faqs|loginpage|registerpage|lostpassword)\.php(?:$|\?)/i;
+
+    function originKey() {
+        return location.origin + '|' + BASE;
+    }
+
+    function isKnownOrigin() {
+        const list = LS.get('knownOrigins', []);
+        return Array.isArray(list) && list.indexOf(originKey()) !== -1;
+    }
+
+    function rememberOrigin() {
+        const arr = LS.get('knownOrigins', []);
+        const list = Array.isArray(arr) ? arr : [];
+        const key = originKey();
+        if (list.indexOf(key) === -1) {
+            list.push(key);
+            LS.set('knownOrigins', list.slice(-50));
+        }
+    }
+
+    // 多特征独立打分，达到 3 分即认定为 HUSTOJ；命中即提前返回，开销很低。
+    function hustojScore() {
+        let score = 0;
+        const add = n => { score += n; return score >= 3; };
+
+        if (HUSTOJ_PAGE_RE.test(location.pathname)) { if (add(3)) return score; }
+
+        // 1. HUSTOJ 模板资源路径（bs3 / syzoj / sidebar / sweet / bshark / mdui 等）
+        const links = document.querySelectorAll('link[href], script[src]');
+        for (const el of links) {
+            const u = (el.getAttribute('href') || el.getAttribute('src') || '');
+            if (/template\/[a-z0-9_-]+\/(?:css|js)\//i.test(u)) { if (add(3)) return score; }
+        }
+
+        // 2. HUSTOJ 源码特征（页头控制台横幅、模板配置注释、页脚等）
+        const html = document.documentElement ? document.documentElement.outerHTML : '';
+        if (/github\.com\/zhblue\/hustoj|\$OJ_TEMPLATE|Powered by HUSTOJ|to enable mathjax in hustoj/i.test(html)) {
+            if (add(3)) return score;
+        }
+
+        // 3. HUSTOJ 特有静态资源
+        if (/csrf\.php|include\/md5-min\.js|include\/jquery-latest\.js/i.test(html)) {
+            if (add(2)) return score;
+        }
+
+        // 4. 登录表单与验证码图片（首页/登录页常见）
+        if (document.querySelector('form[action*="login.php"] input[name="user_id"]')) {
+            if (add(2)) return score;
+        }
+        if (document.querySelector('#vcode, #vcode-img, #frmSolution, img[src*="vcode.php"], input[name="vcode"]')) {
+            if (add(2)) return score;
+        }
+
+        // 5. 页面中出现的 HUSTOJ 路由种类数（最多 3 分）
+        const routes = new Set();
+        const refs = document.querySelectorAll('a[href], script[src], form[action]');
+        for (const el of refs) {
+            const u = el.getAttribute('href') || el.getAttribute('src') || el.getAttribute('action') || '';
+            for (const r of HUSTOJ_ROUTES) {
+                if (u.indexOf(r) !== -1) routes.add(r);
+            }
+            if (routes.size >= 3) break;
+        }
+        if (add(Math.min(3, routes.size))) return score;
+
+        // 6. Semantic UI 顶栏结构（HUSTOJ 默认模板通用骨架）
+        if (document.querySelector('#menu.ui.menu, #page-header .ui.menu, #main.ui.main.container')) add(1);
+        return score;
+    }
+
     function isHustoj() {
-        const p = location.pathname;
-        if (/(?:^|\/)(?:submitpage|problem|status|reinfo|ceinfo|contest|problemset|userinfo|problem_list)\.php(?:$|\?)/i.test(p)) return true;
-        return !!document.querySelector(
-            '#frmSolution, #vcode, #errtxt, #submitPage, input[name="vcode"], '
-            + 'a[href*="submitpage.php"], a[href*="status-ajax.php"], form[action*="submit.php"]'
-        );
+        return isKnownOrigin() || hustojScore() >= 3;
     }
 
     // 页面文件名（兼容部署在 /oj/ 等子目录的情况）
@@ -106,7 +181,7 @@
     function toast(msg, color = '#2185d0') {
         const el = document.createElement('div');
         el.textContent = msg;
-        el.style.cssText = `position:fixed;top:80px;left:50%;transform:translateX(-50%);background:${color};color:#fff;padding:10px 18px;border-radius:6px;z-index:999999;font-size:14px;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.25);transition:opacity .4s;`;
+        el.style.cssText = `position:fixed;top:80px;left:50%;transform:translateX(-50%);background:${color};color:#fff;padding:10px 18px;border-radius:6px;z-index:2147483648;font-size:14px;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.25);transition:opacity .4s;`;
         document.body.appendChild(el);
         setTimeout(() => el.style.opacity = '0', 1800);
         setTimeout(() => el.remove(), 2300);
@@ -648,8 +723,13 @@
 
         const tip = document.createElement('div');
         tip.style.cssText = 'margin-top:18px;padding:10px 14px;border-radius:8px;background:rgba(47,128,237,.1);font-size:12px;line-height:1.6;';
-        tip.textContent = '提示：点击顶栏 Logo 可再次查看本介绍；按 Ctrl+Shift+U 检查更新，默认从 GitHub 仓库自动获取最新版本。二次修改发布时，请务必把「' + BUILD_LABEL + '」改成你的版本名。';
+        tip.textContent = '提示：点击顶栏 Logo 可再次查看本介绍；按 Ctrl+Shift+U 检查更新，默认从 GitHub 仓库自动获取最新版本；若某个页面未能自动识别为本 OJ，可按 Alt+Shift+O 手动启用。二次修改发布时，请务必把「' + BUILD_LABEL + '」改成你的版本名。';
         body.appendChild(tip);
+
+        // 检查结果内联区：在介绍弹窗内直接显示，不另开角落横幅、不被遮挡
+        const updateSlot = document.createElement('div');
+        updateSlot.id = 'oj-intro-update-status';
+        body.appendChild(updateSlot);
 
         // 更新源设置：小号次级文字链接，独立于底部主按钮行
         const sourceRow = document.createElement('div');
@@ -763,7 +843,8 @@
     // ==================== 自动更新 ====================
     // 双重机制：
     // 1) 油猴原生：@updateURL / @downloadURL 依据 @version 自动提示更新；
-    // 2) 内置检查：读取 update.json，发现新版本弹横幅提示，一键打开新脚本安装。
+    // 2) 内置检查：读取 update.json，发现新版本时就近显示——介绍弹窗打开时直接内联在
+    //    弹窗内，否则显示与介绍弹窗同款居中弹窗，绝不放在角落或被弹窗遮挡。
     // 发布新版本时只需更新根目录 oj-enhancer.user.js 与 update.json 的 version。
     // 若部署到自己的仓库，可在控制台执行 localStorage.setItem('ojEnh_updateUrl', '你的 update.json 地址') 覆盖。
     const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update.json';
@@ -780,51 +861,116 @@
         return 0;
     }
 
-    function showUpdateBanner(info) {
-        if (document.getElementById('oj-update-banner')) return;
-        const latest = String(info.version || '');
+    function resolveDownloadUrl(info) {
         const baseUrl = LS.get('updateUrl', UPDATE_MANIFEST_URL);
-        const dl = info.download || baseUrl.replace(/update\.json.*$/, 'oj-enhancer.user.js');
-        const banner = document.createElement('div');
-        banner.id = 'oj-update-banner';
-        banner.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483646;max-width:360px;padding:12px 14px;border:1px solid #f2711c;border-radius:8px;background:#fff;color:#333;box-shadow:0 6px 20px rgba(0,0,0,.2);font-family:sans-serif;font-size:13px;line-height:1.5;';
+        return (info && info.download) || baseUrl.replace(/update\.json.*$/, 'oj-enhancer.user.js');
+    }
+
+    // 介绍弹窗内的更新结果槽；打开介绍弹窗时才存在
+    function introUpdateSlot() {
+        const overlay = document.getElementById('oj-intro-overlay');
+        return overlay ? overlay.querySelector('#oj-intro-update-status') : null;
+    }
+
+    function setIntroUpdateMsg(slot, text, color, bg) {
+        if (!slot) { toast(text, color); return; }
+        slot.innerHTML = '';
+        const box = document.createElement('div');
+        box.style.cssText = 'padding:9px 12px;border-radius:8px;font-size:12px;line-height:1.5;color:' + color + ';background:' + bg + ';';
+        box.textContent = text;
+        slot.appendChild(box);
+    }
+
+    // 构建「发现新版本」的操作卡片，内联与居中弹窗共用
+    function buildUpdateCard(info, compact) {
+        const latest = String(info.version || '');
+        const dl = resolveDownloadUrl(info);
+        const card = document.createElement('div');
+        card.style.cssText = compact
+            ? 'padding:12px 14px;border:1px solid #f4b183;border-radius:8px;background:#fff8f0;color:#333;font-size:12px;line-height:1.5;'
+            : 'padding:22px 28px;color:#334155;font-size:14px;line-height:1.6;';
+
         const title = document.createElement('div');
-        title.style.cssText = 'font-weight:600;color:#f2711c;margin-bottom:4px;';
+        title.style.cssText = 'font-weight:600;color:#d2691c;' + (compact ? 'font-size:13px;margin-bottom:4px;' : 'font-size:16px;margin-bottom:8px;');
         title.textContent = '发现新版本 v' + latest + '（当前 v' + SCRIPT_VERSION + '）';
         const desc = document.createElement('div');
         desc.textContent = info.notes || '点击「立即更新」获取最新版本。';
+
         const btns = document.createElement('div');
-        btns.style.cssText = 'margin-top:10px;text-align:right;';
-        const later = makeButton('稍后', 'padding:4px 12px;border:1px solid #ccc;border-radius:4px;background:#fff;cursor:pointer;font-size:12px;margin-right:6px;', () => {
+        btns.style.cssText = 'margin-top:' + (compact ? '10px' : '18px') + ';display:flex;gap:10px;justify-content:flex-end;';
+        const later = makeButton('稍后', 'padding:7px 16px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#475569;cursor:pointer;font-size:13px;', () => {
             LS.set('dismissedUpdate', latest);
-            banner.remove();
+            const slot = card.parentNode;
+            if (slot && slot.id === 'oj-intro-update-status') slot.innerHTML = '';
+            else {
+                const modal = document.getElementById('oj-update-dialog');
+                if (modal) modal.remove();
+            }
         });
-        const now = makeButton('立即更新', 'padding:4px 12px;border:none;border-radius:4px;background:#f2711c;color:#fff;cursor:pointer;font-size:12px;', () => {
+        const now = makeButton('立即更新', 'padding:7px 18px;border:none;border-radius:8px;background:linear-gradient(135deg,#f2711c,#e06c00);color:#fff;cursor:pointer;font-size:13px;font-weight:600;', () => {
             window.open(dl, '_blank');
-            banner.remove();
+            const modal = document.getElementById('oj-update-dialog');
+            if (modal) modal.remove();
         });
         btns.appendChild(later); btns.appendChild(now);
-        banner.appendChild(title); banner.appendChild(desc); banner.appendChild(btns);
-        document.body.appendChild(banner);
+        card.appendChild(title); card.appendChild(desc); card.appendChild(btns);
+        return card;
+    }
+
+    // 介绍弹窗未打开时使用：与介绍弹窗同款居中弹窗（层级最高，不会被遮挡）
+    function showUpdateModal(info) {
+        if (document.getElementById('oj-update-dialog')) return;
+        const overlay = document.createElement('div');
+        overlay.id = 'oj-update-dialog';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;';
+        const card = document.createElement('div');
+        card.style.cssText = 'width:min(460px,100%);background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;font-family:sans-serif;';
+        const head = document.createElement('div');
+        head.style.cssText = 'padding:18px 24px;background:linear-gradient(135deg,#2f80ed,#8b5cf6);color:#fff;font-size:16px;font-weight:600;';
+        head.textContent = SCRIPT_NAME + ' · 版本更新';
+        card.appendChild(head);
+        card.appendChild(buildUpdateCard(info, false));
+        overlay.appendChild(card);
+        overlay.addEventListener('click', e => {
+            if (e.target === overlay) { LS.set('dismissedUpdate', String(info.version || '')); overlay.remove(); }
+        });
+        document.body.appendChild(overlay);
     }
 
     function checkUpdate(manual) {
+        const slot = introUpdateSlot();
+        if (manual) {
+            if (slot) setIntroUpdateMsg(slot, '正在检查更新…', '#2f80ed', 'rgba(47,128,237,.1)');
+            else toast('正在检查更新…', '#2185d0');
+        }
         const url = LS.get('updateUrl', UPDATE_MANIFEST_URL);
         fetch(url, { cache: 'no-store' })
             .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(info => {
                 LS.set('lastUpdateCheck', Date.now());
                 const latest = String(info && info.version || '').trim();
-                if (!latest) return;
+                if (!latest) {
+                    if (manual) setIntroUpdateMsg(slot, '未能获取版本信息，请稍后重试', '#db2828', '#fff0f0');
+                    return;
+                }
                 if (compareVersion(latest, SCRIPT_VERSION) <= 0) {
-                    if (manual) toast('当前已是最新版本 v' + SCRIPT_VERSION, '#21ba45');
+                    if (manual) setIntroUpdateMsg(slot, '✓ 当前已是最新版本 v' + SCRIPT_VERSION, '#1b7f3a', '#eafaf0');
                     return;
                 }
                 if (!manual && LS.get('dismissedUpdate', '') === latest) return;
-                showUpdateBanner(info);
+                if (slot) {
+                    slot.innerHTML = '';
+                    slot.appendChild(buildUpdateCard(info, true));
+                } else {
+                    showUpdateModal(info);
+                }
             })
             .catch(e => {
-                if (manual) toast('检查更新失败：' + e.message + '（请确认 GitHub 仓库已推送，或点「设置更新源」自定义地址）', '#db2828');
+                if (manual) {
+                    const msg = '检查更新失败：' + e.message + '（请确认仓库已推送，或点「设置更新源」自定义地址）';
+                    if (slot) setIntroUpdateMsg(slot, msg, '#c0392b', '#fff0f0');
+                    else toast(msg, '#db2828');
+                }
             });
     }
 
@@ -849,10 +995,13 @@
     }
 
     // ==================== 启动入口 ====================
-    // 只有在识别为 HUSTOJ 页面后才注入 UI，避免干扰其它网站
-    function boot() {
-        if (!isHustoj()) return;
-        log('已识别为 HUSTOJ 页面，启动增强');
+    // 多特征识别为 HUSTOJ 后注入 UI，并记住该站点；其它网站静默退出。
+    let started = false;
+    function startEnhancer() {
+        if (started) return;
+        started = true;
+        rememberOrigin();
+        log('已识别为 HUSTOJ 页面，启动增强', originKey());
         injectHeaderBadge();
         setupVcodeSuggest();
         scheduleUpdateCheck();
@@ -862,7 +1011,7 @@
             }
         });
 
-        // 首次使用展示一次介绍（用 localStorage 记录）
+        // 首次使用展示一次介绍（用 localStorage 记录），顺便让新手立刻确认脚本已生效
         setTimeout(function () {
             if (!LS.get('introShown', false)) {
                 showIntro();
@@ -877,6 +1026,35 @@
         else if (page === 'status.php') initStatusPage();
         else if (page === 'reinfo.php' || page === 'ceinfo.php') initErrorPage();
         else if (page === 'contest.php' || page === 'problemset.php' || page === 'problem_list.php') initProblemListPage();
+    }
+
+    function boot() {
+        // 手动强制启用：任何页面按 Alt+Shift+O 都可启用并记住当前站点
+        document.addEventListener('keydown', e => {
+            if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'o') {
+                e.preventDefault();
+                toast(started ? '当前站点已启用 OJ 刷题增强器' : '已手动启用 OJ 刷题增强器，并记住当前站点', '#21ba45');
+                startEnhancer();
+            }
+        });
+
+        if (isHustoj()) { startEnhancer(); return; }
+
+        // 首次访问时 DOM 可能尚未渲染完整：延迟 + load + MutationObserver 多次复检
+        const recheck = () => { if (!started && isHustoj()) startEnhancer(); };
+        window.addEventListener('load', recheck);
+        setTimeout(recheck, 800);
+        setTimeout(recheck, 2500);
+        if (window.MutationObserver) {
+            try {
+                const obs = new MutationObserver(() => {
+                    if (started) { obs.disconnect(); return; }
+                    if (isHustoj()) { obs.disconnect(); startEnhancer(); }
+                });
+                obs.observe(document.documentElement || document, { childList: true, subtree: true });
+                setTimeout(() => obs.disconnect(), 6000);
+            } catch (e) {}
+        }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
