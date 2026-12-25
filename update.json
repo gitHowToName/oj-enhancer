@@ -1,6 +1,6 @@
 {
-  "version": "5.1",
+  "version": "5.2",
   "date": "2026-12-25",
-  "notes": "一键安装器新增 Firefox 支持与自定义浏览器路径，优化 Chrome 网络与浏览器选择提示文案；修复版本号漏升问题，恢复自动更新推送。",
+  "notes": "一键安装器改为全程中文提示，并采用 GBK 编码配合 chcp 936，彻底避免 Windows 命令行中文乱码。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }

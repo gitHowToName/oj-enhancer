@@ -1,11 +1,11 @@
 @echo off
+chcp 936 >nul
 setlocal EnableExtensions EnableDelayedExpansion
-chcp 437 >nul
-title OJ Enhancer - One Click Installer
+title OJ 刷题增强器 - 一键安装
 
 echo ============================================================
-echo   OJ Enhancer - One Click Installer
-echo   Supports: Microsoft Edge / Google Chrome / Mozilla Firefox
+echo   OJ 刷题增强器 - 一键安装
+echo   支持：Microsoft Edge / Google Chrome / Mozilla Firefox
 echo ============================================================
 echo.
 
@@ -14,19 +14,19 @@ set "EDGE_EXT_ID=iikmkjmpaadaobahmlepeloendndfphd"
 set "FF_EXT_ID=firefox@tampermonkey.net"
 set "PROJECT_DIR=%~dp0.."
 
-rem --- 1. Locate the userscript ---
+rem --- 1. 定位脚本文件 ---
 set "USERSCRIPT="
 for %%F in ("%PROJECT_DIR%\*.user.js") do set "USERSCRIPT=%%~fF"
 if not defined USERSCRIPT (
-    echo [ERROR] No .user.js file found in:
+    echo [错误] 没有在当前项目目录中找到 .user.js 脚本文件：
     echo   %PROJECT_DIR%
     echo.
     pause
     exit /b 1
 )
-echo [OK] Userscript: %USERSCRIPT%
+echo [完成] 已找到脚本：%USERSCRIPT%
 
-rem --- 2. Detect Edge / Chrome / Firefox ---
+rem --- 2. 检测 Edge / Chrome / Firefox ---
 set "EDGE_EXE="
 if exist "%LOCALAPPDATA%\Microsoft\Edge\Application\msedge.exe" set "EDGE_EXE=%LOCALAPPDATA%\Microsoft\Edge\Application\msedge.exe"
 if not defined EDGE_EXE if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" set "EDGE_EXE=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
@@ -53,8 +53,8 @@ if defined EDGE_EXE set "DEFAULT_CHOICE=1"
 if defined CHROME_EXE if not defined DEFAULT_CHOICE set "DEFAULT_CHOICE=2"
 if defined FIREFOX_EXE if not defined DEFAULT_CHOICE set "DEFAULT_CHOICE=3"
 
-echo Available browsers:
-if defined EDGE_EXE echo   [1] Microsoft Edge  ^(recommended on Windows^)
+echo 检测到以下浏览器：
+if defined EDGE_EXE echo   [1] Microsoft Edge  （Windows 下推荐）
 if defined CHROME_EXE echo   [2] Google Chrome
 if defined FIREFOX_EXE echo   [3] Mozilla Firefox
 echo.
@@ -64,7 +64,7 @@ if %FOUND_COUNT% GTR 1 goto ASK_BROWSER
 goto RESOLVE_BROWSER
 
 :ASK_BROWSER
-set /p "BROWSER_CHOICE=Choose a browser by number [default !DEFAULT_CHOICE!]: "
+set /p "BROWSER_CHOICE=请选择浏览器编号 [默认 !DEFAULT_CHOICE!]："
 if "!BROWSER_CHOICE!"=="" set "BROWSER_CHOICE=!DEFAULT_CHOICE!"
 
 :RESOLVE_BROWSER
@@ -73,7 +73,7 @@ if "!BROWSER_CHOICE!"=="1" if defined EDGE_EXE set "BROWSER_KIND=EDGE"
 if "!BROWSER_CHOICE!"=="2" if defined CHROME_EXE set "BROWSER_KIND=CHROME"
 if "!BROWSER_CHOICE!"=="3" if defined FIREFOX_EXE set "BROWSER_KIND=FIREFOX"
 if not defined BROWSER_KIND (
-    echo   That number is not available, using default [!DEFAULT_CHOICE!].
+    echo   这个编号暂时不可用，已自动为您选择 [!DEFAULT_CHOICE!]。
     set "BROWSER_CHOICE=!DEFAULT_CHOICE!"
     if "!BROWSER_CHOICE!"=="1" set "BROWSER_KIND=EDGE"
     if "!BROWSER_CHOICE!"=="2" set "BROWSER_KIND=CHROME"
@@ -89,36 +89,33 @@ if "!BROWSER_KIND!"=="EDGE" (
     set "USER_DATA=%LOCALAPPDATA%\Google\Chrome\User Data"
     set "STORE_URL=https://chromewebstore.google.com/detail/tampermonkey/%CHROME_EXT_ID%"
     echo.
-    echo   A gentle note: Chrome downloads extensions from Google's Web Store.
-    echo   If the store page is slow or does not open, please check whether your
-    echo   network can reach Google services. Edge or Firefox is also fine and
-    echo   works just as well with this script.
+    echo   温馨提示：Chrome 的扩展需要从 Google 官方商店获取。
+    echo   如果商店页面打开较慢或暂时无法访问，可以检查一下网络是否能
+    echo   正常连通 Google 服务；也可以换用 Edge 或 Firefox，本脚本在
+    echo   它们上面同样可以顺畅使用。
 ) else (
     set "BROWSER_EXE=!FIREFOX_EXE!"
     set "USER_DATA="
     set "STORE_URL=https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/"
 )
-echo [OK] Browser: %BROWSER_EXE%
+echo [完成] 已选择浏览器：%BROWSER_EXE%
 goto CHECK_TM
 
 :CUSTOM_BROWSER
-echo None of Edge, Chrome or Firefox was found in the usual locations.
+echo 没有在常见位置找到 Edge、Chrome 或 Firefox。
 echo.
-echo You can still continue by entering the full path to your browser's
-echo executable file, for example:
+echo 如果您安装了其他浏览器，可以手动输入它的主程序完整路径，例如：
 echo   D:\Apps\Browser\browser.exe
 echo.
-echo A friendly note: browsers such as 360, Sogou and similar browsers
-echo often have limited or no support for Tampermonkey extensions, so they
-echo are not recommended here. Microsoft Edge is usually the smoothest
-echo choice on Windows.
+echo 温馨提示：360、搜狗等浏览器对油猴扩展的支持通常不太完善，
+echo 因此不太建议用于本脚本；Windows 下使用 Microsoft Edge 最省心。
 echo.
 set "CUSTOM_EXE="
-set /p "CUSTOM_EXE=Enter browser exe path (or press Enter to exit): "
+set /p "CUSTOM_EXE=请输入浏览器主程序路径（直接回车则退出）："
 if not defined CUSTOM_EXE exit /b 1
 set "CUSTOM_EXE=!CUSTOM_EXE:"=!"
 if not exist "!CUSTOM_EXE%" (
-    echo [ERROR] That path does not exist: !CUSTOM_EXE!
+    echo [错误] 这个路径不存在：!CUSTOM_EXE!
     pause
     exit /b 1
 )
@@ -126,11 +123,10 @@ set "BROWSER_EXE=!CUSTOM_EXE!"
 set "USER_DATA="
 set "STORE_URL=https://chromewebstore.google.com/detail/tampermonkey/%CHROME_EXT_ID%"
 set "BROWSER_KIND=CUSTOM"
-echo [OK] Custom browser: %BROWSER_EXE%
-echo   Note: if the store page does not open, please install Tampermonkey
-echo   from its official website first, then continue.
+echo [完成] 已选择自定义浏览器：%BROWSER_EXE%
+echo   若扩展商店页面无法打开，请先到油猴官网安装 Tampermonkey，再继续。
 
-rem --- 3. Check Tampermonkey ---
+rem --- 3. 检查 Tampermonkey ---
 :CHECK_TM
 set "TM_FOUND=0"
 if "!BROWSER_KIND!"=="EDGE" (
@@ -152,10 +148,9 @@ if "!BROWSER_KIND!"=="EDGE" (
 
 if "!TM_FOUND!"=="0" (
     echo.
-    echo [STEP 1] Tampermonkey is not detected.
-    echo   Opening its official add-on page in your browser...
-    echo   Please click [Get] / [Add to browser] to install Tampermonkey.
-    echo   ^(Browsers forbid silent extension installation, so this one click is required.^)
+    echo [步骤 1] 暂未检测到 Tampermonkey（油猴）扩展。
+    echo   即将为您打开官方扩展商店页面，请点击「获取」或「添加到浏览器」完成安装。
+    echo   （浏览器出于安全考虑不允许程序静默安装扩展，这一步需要您亲手点一下。）
     start "" "!BROWSER_EXE!" "!STORE_URL!"
     echo.
     pause
@@ -180,20 +175,18 @@ if "!TM_FOUND!"=="0" (
 )
 
 echo.
-echo [STEP 2] Opening the userscript for one-click import...
-echo   Tampermonkey will show an install confirmation page.
-echo   Please click [Install] / [Confirm installation].
+echo [步骤 2] 正在打开脚本文件，准备一键导入...
+echo   油猴会弹出安装确认页面，请点击「安装」或「确认安装」。
 if "!BROWSER_KIND!"=="FIREFOX" (
-    echo   If Firefox does not open the install page by itself, simply drag
-    echo   the .user.js file into the Firefox window to install it.
+    echo   如果 Firefox 没有自动弹出安装页，把 .user.js 文件直接拖入浏览器窗口即可。
 )
 start "" "!BROWSER_EXE!" "!USERSCRIPT!"
 echo.
 echo ============================================================
-echo   Done. The script will auto-update when a new version is
-echo   released. Press Ctrl+Shift+U on an OJ page to check now.
-echo   Note: if you modify and share this script, change BUILD_LABEL
-echo   to your own version name (see README for details).
+echo   安装完成。脚本会自动检查更新；
+echo   在 OJ 页面按 Ctrl+Shift+U 可立即手动检查更新。
+echo   提示：若您二次修改并分发本脚本，请把 BUILD_LABEL
+echo   改成您自己的版本名（详见 README）。
 echo ============================================================
 echo.
 pause
