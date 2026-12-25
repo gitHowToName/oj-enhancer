@@ -1,0 +1,6 @@
+{
+  "version": "5.0",
+  "date": "2026-12-25",
+  "notes": "版本号升级至 v5.0，版本标识改为「通用测试版」；默认更新源绑定 GitHub 仓库，设置更新源按钮改为小号次级样式。",
+  "download": "https://raw.githubusercontent.com/OJ-Enhancer/oj-enhancer/main/oj-enhancer.user.js"
+}
