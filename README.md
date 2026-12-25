@@ -68,6 +68,9 @@ A：本插件面向 HUSTOJ 系 OJ，不绑定固定网址。页面结构相似�
 **Q：自动更新提示「检查更新失败」？**
 A：多因网络暂时无法访问 GitHub。可在介绍弹窗左下角点小字「设置更新源」填写自己的 `update.json` 地址，留空确定可恢复默认；也可稍后按 `Ctrl+Shift+U` 重试。
 
+**Q：在 GitHub 等代码网站也弹出了插件提示？**
+A：v5.8 之前，源码页面里出现 HUSTOJ 特征文字可能被误判为本 OJ；v5.8 起已排除常见代码托管与脚本分发站点，升级后刷新页面即可，不影响 OJ 上的正常使用。
+
 **Q：会不会上传我的代码或题目？**
 A：不会。脚本只在浏览器本地运行，数据保存在本地存储中；联网仅用于检查更新（读取一个版本信息文件），不上传代码、题目或账号信息。
 
@@ -80,19 +83,20 @@ A：不会。脚本只在浏览器本地运行，数据保存在本地存储中�
 ```
 OJ-Enhancer/
 ├── oj-enhancer.user.js      # 主脚本（油猴加载的就是它）
-├── update.json              # 版本清单，供自动更新读取
+├── update-check.user.js     # 轻量版本元数据，供油猴日常更新检查（仅几百字节）
+├── update.json              # 版本清单，供脚本内置检查读取
 ├── installer/install.bat    # Windows 一键安装器（GBK 编码）
 ├── LICENSE                  # GPL-3.0 许可证
 └── README.md                # 本说明
 ```
 
-**自动更新怎么工作**：脚本头部的 `@updateURL` / `@downloadURL` 供油猴原生更新；脚本内每 12 小时读取一次 `update.json` 做补充检查。默认指向 `https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/`。如果要换成自己的仓库，把 `oj-enhancer.user.js`（头部两处 + `UPDATE_MANIFEST_URL`）和 `update.json`（`download`）里的 `gitHowToName/oj-enhancer` 替换为你的用户名/仓库名，再推到公开仓库即可。临时测试也可以在浏览器控制台执行：
+**自动更新怎么工作**：油猴按脚本头部的 `@updateURL` 定期检查版本，该地址指向轻量的 `update-check.user.js`（只含版本号和安装地址），所以**日常检查不会下载整份脚本**；只有你确认更新时，油猴才会按 `@downloadURL` 下载完整脚本并弹出安装确认。脚本内另外每 12 小时读取一次 `update.json` 做补充检查，同样只拉取几百字节。默认都指向 `https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/`。如果要换成自己的仓库，把 `oj-enhancer.user.js`（`@updateURL`、`@downloadURL` + `UPDATE_MANIFEST_URL`）、`update-check.user.js`（`@downloadURL`、`@updateURL`）和 `update.json`（`download`）里的 `gitHowToName/oj-enhancer` 替换为你的用户名/仓库名，再推到公开仓库即可。临时测试也可以在浏览器控制台执行：
 
 ```js
 localStorage.setItem('ojEnh_updateUrl', 'https://raw.githubusercontent.com/你的用户名/你的仓库/main/update.json');
 ```
 
-**发版注意**：只要改了脚本、安装器或文案，就**必须同步递增** `oj-enhancer.user.js` 的 `@version` 与 `SCRIPT_VERSION`、以及 `update.json` 的 `version`，否则已安装的用户收不到更新。
+**发版注意**：只要改了脚本、安装器或文案，就**必须同步递增** `oj-enhancer.user.js` 的 `@version` 与 `SCRIPT_VERSION`、`update-check.user.js` 的 `@version`、以及 `update.json` 的 `version`，否则已安装的用户收不到更新。
 
 ### 二次修改与署名说明
 
@@ -101,7 +105,7 @@ localStorage.setItem('ojEnh_updateUrl', 'https://raw.githubusercontent.com/你�
 - **原版与衍生版本的区分**：标注「通用测试版」的是原版插件；其它名称或版本均为二次修改版本，由各自的修改者维护与负责。
 - **保留原仓库地址**：二次修改并分发时，请保留原版仓库地址 `https://github.com/gitHowToName/oj-enhancer`（脚本介绍页会自动显示该地址，请不要改写或移除）。
 - **修改版本名**：请把脚本中的 `BUILD_LABEL` 从「通用测试版」改为你自己的版本名（例如「XX 改版」「某校定制版」），避免与原版混淆。顶栏印章与介绍弹窗都会自动引用这一处常量，只需改这一处。
-- **更新与许可**：发布自己的版本时，请同步递增 `@version`、`SCRIPT_VERSION` 与 `update.json` 的 `version`，并按上面的说明配置自己的更新源；分发时请一并保留 `LICENSE` 与版权声明（GPL-3.0）。
+- **更新与许可**：发布自己的版本时，请同步递增 `oj-enhancer.user.js` 的 `@version` 与 `SCRIPT_VERSION`、`update-check.user.js` 的 `@version` 以及 `update.json` 的 `version`，并按上面的说明配置自己的更新源；分发时请一并保留 `LICENSE` 与版权声明（GPL-3.0）。
 
 以上约定与 GPL-3.0 许可不冲突。若只是自己本地使用，不必改动这些标识。
 

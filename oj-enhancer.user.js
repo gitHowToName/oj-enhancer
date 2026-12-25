@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.7
+// @version      5.9
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
 // @match        https://*/*
 // @grant        none
 // @run-at       document-start
-// @updateURL    https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js
+// @updateURL    https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update-check.user.js
 // @downloadURL  https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js
 // ==/UserScript==
 
@@ -17,7 +17,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.7';
+    const SCRIPT_VERSION = '5.9';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
@@ -36,6 +36,18 @@
 
     function originKey() {
         return location.origin + '|' + BASE;
+    }
+
+    // 代码托管与脚本分发站点常展示 HUSTOJ 源码或本脚本本身，
+    // 直接排除，避免把 GitHub 等页面误判成 OJ（手动 Alt+Shift+O 仍可强制启用）。
+    const EXCLUDED_HOSTS = [
+        'github.com', 'githubusercontent.com', 'gitee.com', 'gitlab.com',
+        'bitbucket.org', 'codeberg.org', 'greasyfork.org', 'openuserjs.org',
+        'tampermonkey.net'
+    ];
+    function isExcludedHost() {
+        const host = (location.hostname || '').toLowerCase();
+        return EXCLUDED_HOSTS.some(h => host === h || host.endsWith('.' + h));
     }
 
     function isKnownOrigin() {
@@ -68,7 +80,9 @@
         }
 
         // 2. HUSTOJ 源码特征（页头控制台横幅、模板配置注释、页脚等）
-        const html = document.documentElement ? document.documentElement.outerHTML : '';
+        //    剔除 script/style/pre/code 内容，避免把展示代码的页面（如源码查看器、说明文档）误判为 OJ
+        const html = (document.documentElement ? document.documentElement.outerHTML : '')
+            .replace(/<(script|style|pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
         if (/github\.com\/zhblue\/hustoj|\$OJ_TEMPLATE|Powered by HUSTOJ|to enable mathjax in hustoj/i.test(html)) {
             if (add(3)) return score;
         }
@@ -104,6 +118,7 @@
     }
 
     function isHustoj() {
+        if (isExcludedHost()) return false;
         return isKnownOrigin() || hustojScore() >= 3;
     }
 
@@ -846,10 +861,12 @@
     }
     // ==================== 自动更新 ====================
     // 双重机制：
-    // 1) 油猴原生：@updateURL / @downloadURL 依据 @version 自动提示更新；
+    // 1) 油猴原生：@updateURL 指向轻量元数据文件 update-check.user.js（只含版本号，
+    //    日常检查不必下载整份脚本），@downloadURL 才是完整脚本；确认更新时才下载正文并弹窗；
     // 2) 内置检查：读取 update.json，发现新版本时就近显示——介绍弹窗打开时直接内联在
     //    弹窗内，否则显示与介绍弹窗同款居中弹窗，绝不放在角落或被弹窗遮挡。
-    // 发布新版本时必须同步更新根目录 oj-enhancer.user.js 的 @version、SCRIPT_VERSION，以及 update.json 的 version。
+    // 发布新版本时必须同步更新 oj-enhancer.user.js 的 @version 与 SCRIPT_VERSION、
+    // update-check.user.js 的 @version，以及 update.json 的 version。
     // 若部署到自己的仓库，可在控制台执行 localStorage.setItem('ojEnh_updateUrl', '你的 update.json 地址') 覆盖。
     const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update.json';
     const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
