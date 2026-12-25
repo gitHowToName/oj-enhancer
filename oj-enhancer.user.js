@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.5
+// @version      5.6
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -11,23 +11,17 @@
 // @downloadURL  https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js
 // ==/UserScript==
 
-// ============================================================
-// 【二次修改约定】
-// 若对本脚本进行二次修改、二次分发或发布衍生版本，
-// 必须将下方 BUILD_LABEL 从「通用测试版」改为对应二次修改的版本名
-// （例如「XX 改版」「某校定制版」），不得保留「通用测试版」字样。
-// 顶栏印章、介绍弹窗均自动引用该常量，只需修改这一处。
-// ============================================================
-
 (function () {
     'use strict';
 
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.5';
+    const SCRIPT_VERSION = '5.6';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
+    const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
+    const README_URL = REPO_URL + '#readme';
     const BASE = location.pathname.replace(/[^/]*$/, '') || './';
 
     // HUSTOJ 各模板共有的路由名：任何页面的导航栏/脚本里都会出现若干个
@@ -721,9 +715,19 @@
         });
         body.appendChild(grid);
 
+        // 原版出处与二次修改说明：温和告知，具体约定放在原项目 README 中
+        const origin = document.createElement('div');
+        origin.style.cssText = 'margin-top:18px;padding:12px 14px;border-radius:8px;background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.18);font-size:12px;line-height:1.7;';
+        origin.innerHTML =
+            '<div style="font-weight:600;margin-bottom:4px;">关于原版与二次修改</div>'
+            + '<div>标注「' + BUILD_LABEL + '」的是原版插件，开源仓库为 <a href="' + REPO_URL + '" target="_blank" rel="noopener" style="color:#2f80ed;">' + REPO_URL + '</a>。</div>'
+            + '<div style="margin-top:4px;opacity:.85;">其它名称或版本均为二次修改版本，由各自的修改者维护与负责；如基于本插件修改后发布，请保留上面的原仓库地址，方便大家找到原版与后续更新。</div>'
+            + '<div style="margin-top:4px;opacity:.85;">我们允许并鼓励二次修改，具体要求可参考 <a href="' + README_URL + '" target="_blank" rel="noopener" style="color:#2f80ed;">原项目 README</a>。</div>';
+        body.appendChild(origin);
+
         const tip = document.createElement('div');
-        tip.style.cssText = 'margin-top:18px;padding:10px 14px;border-radius:8px;background:rgba(47,128,237,.1);font-size:12px;line-height:1.6;';
-        tip.textContent = '提示：点击顶栏 Logo 可再次查看本介绍；按 Ctrl+Shift+U 检查更新，默认从 GitHub 仓库自动获取最新版本；若某个页面未能自动识别为本 OJ，可按 Alt+Shift+O 手动启用。二次修改发布时，请务必把「' + BUILD_LABEL + '」改成你的版本名。';
+        tip.style.cssText = 'margin-top:12px;padding:10px 14px;border-radius:8px;background:rgba(47,128,237,.1);font-size:12px;line-height:1.6;';
+        tip.textContent = '提示：点击顶栏 Logo 可再次查看本介绍；按 Ctrl+Shift+U 检查更新，默认从 GitHub 仓库自动获取最新版本；若某个页面未能自动识别为本 OJ，可按 Alt+Shift+O 手动启用。';
         body.appendChild(tip);
 
         // 检查结果内联区：在介绍弹窗内直接显示，不另开角落横幅、不被遮挡
@@ -809,7 +813,7 @@
         name.style.cssText = 'font-size:12px;font-weight:600;color:#2c3e50;letter-spacing:.2px;';
         const verRow = document.createElement('div');
         verRow.style.cssText = 'display:flex;align-items:center;gap:5px;margin-top:2px;';
-        // 版本印章：小号描边、轻微倾斜，像盖章（二次修改请改 BUILD_LABEL）
+        // 版本印章：小号描边、轻微倾斜，像盖章
         const stamp = document.createElement('span');
         stamp.textContent = BUILD_LABEL;
         stamp.style.cssText = 'display:inline-block;font-size:9px;line-height:1;padding:2px 4px;color:#fff;background:#f2711c;border:1px solid #d2691c;border-radius:3px;transform:rotate(-6deg);box-shadow:0 1px 2px rgba(0,0,0,.15);letter-spacing:.5px;';
@@ -895,6 +899,9 @@
         title.textContent = '发现新版本 v' + latest + '（当前 v' + SCRIPT_VERSION + '）';
         const desc = document.createElement('div');
         desc.textContent = info.notes || '点击「立即更新」获取最新版本。';
+        const hint = document.createElement('div');
+        hint.style.cssText = 'margin-top:6px;font-size:12px;opacity:.75;';
+        hint.textContent = '安装新版本后需刷新网页才会生效。';
 
         const btns = document.createElement('div');
         btns.style.cssText = 'margin-top:' + (compact ? '10px' : '18px') + ';display:flex;gap:10px;justify-content:flex-end;';
@@ -909,11 +916,23 @@
         });
         const now = makeButton('立即更新', 'padding:7px 18px;border:none;border-radius:8px;background:linear-gradient(135deg,#f2711c,#e06c00);color:#fff;cursor:pointer;font-size:13px;font-weight:600;', () => {
             window.open(dl, '_blank');
-            const modal = document.getElementById('oj-update-dialog');
-            if (modal) modal.remove();
+            // 点击后停在当前卡片给出明确指引：油猴确认安装 + 刷新网页，
+            // 避免用户以为点完更新就已生效（已打开的页面仍运行旧脚本）。
+            card.innerHTML = '';
+            const done = document.createElement('div');
+            done.style.cssText = 'color:#1b7f3a;font-size:' + (compact ? '12px' : '14px') + ';line-height:1.7;';
+            done.innerHTML =
+                '<div style="font-weight:600;margin-bottom:4px;">已打开更新页面，请刷新网页</div>'
+                + '<div>请在油猴中确认安装新版本，然后<b>刷新当前网页</b>，新版本才会生效。若代码尚未提交，刷新前请先保存草稿（Ctrl+S）。</div>';
+            const row = document.createElement('div');
+            row.style.cssText = 'margin-top:10px;display:flex;gap:10px;justify-content:flex-end;';
+            row.appendChild(makeButton('刷新当前网页', 'padding:7px 16px;border:none;border-radius:8px;background:#21ba45;color:#fff;cursor:pointer;font-size:13px;', () => location.reload()));
+            card.appendChild(done);
+            card.appendChild(row);
+            toast('请在油猴中确认安装，然后刷新当前网页生效', '#21ba45');
         });
         btns.appendChild(later); btns.appendChild(now);
-        card.appendChild(title); card.appendChild(desc); card.appendChild(btns);
+        card.appendChild(title); card.appendChild(desc); card.appendChild(hint); card.appendChild(btns);
         return card;
     }
 

@@ -1,6 +1,6 @@
 {
-  "version": "5.5",
+  "version": "5.6",
   "date": "2026-12-25",
-  "notes": "全面校对文案：统一「内测功能，准确度较差，仅供体验」标注，修正编辑器与模板的过时表述，优化更新失败提示与发版说明。",
+  "notes": "介绍页新增原版仓库与温和的二次修改说明，具体约定统一移至 README；点击更新后明确提示安装并刷新网页生效。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }
