@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.3
+// @version      5.4
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -25,7 +25,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.3';
+    const SCRIPT_VERSION = '5.4';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const BASE = location.pathname.replace(/[^/]*$/, '') || './';
@@ -1579,7 +1579,8 @@
 
     function showRestoreBar(draft, ed) {
         const bar = document.createElement('div');
-        bar.style.cssText = 'position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #2185d0;border-radius:6px;padding:10px 16px;z-index:999998;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;gap:12px;align-items:center;';
+        // 放在底部居中，避开提交页顶部的验证码输入框与提交按钮
+        bar.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #2185d0;border-radius:6px;padding:10px 16px;z-index:999998;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;gap:12px;align-items:center;';
         const time = new Date(draft.time).toLocaleString();
         bar.innerHTML = `<span>💾 发现 ${time} 的草稿，是否恢复？</span>`;
         const restore = makeButton('恢复', 'padding:3px 10px;border:none;border-radius:3px;background:#21ba45;color:#fff;cursor:pointer;font-size:12px;', () => {

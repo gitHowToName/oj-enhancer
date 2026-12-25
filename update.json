@@ -1,6 +1,6 @@
 {
-  "version": "5.3",
+  "version": "5.4",
   "date": "2026-12-25",
-  "notes": "站点识别改为多特征综合判定并记住已确认的站点，首页、榜单、登录等所有页面均可自动启用；首次使用提供 Alt+Shift+O 手动启用；检查更新结果改为弹窗内联/居中显示，不再被遮挡。",
+  "notes": "修正草稿恢复条位置，移至底部居中，不再遮挡提交页的验证码输入框与提交按钮；站点全页面识别与更新提示层级优化保持生效。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }
