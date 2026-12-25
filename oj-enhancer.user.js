@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.4
+// @version      5.5
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -15,7 +15,7 @@
 // 【二次修改约定】
 // 若对本脚本进行二次修改、二次分发或发布衍生版本，
 // 必须将下方 BUILD_LABEL 从「通用测试版」改为对应二次修改的版本名
-// （例如「XX 改版」「v5.0-fork」），不得保留「通用测试版」字样。
+// （例如「XX 改版」「某校定制版」），不得保留「通用测试版」字样。
 // 顶栏印章、介绍弹窗均自动引用该常量，只需修改这一处。
 // ============================================================
 
@@ -25,7 +25,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.4';
+    const SCRIPT_VERSION = '5.5';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const BASE = location.pathname.replace(/[^/]*$/, '') || './';
@@ -640,7 +640,7 @@
             if (!img || !input || img.dataset.suggestBound) return;
             img.dataset.suggestBound = '1';
 
-            const TIP = '验证码自动识别（内测功能 · 精确模板匹配，支持 4 位数字与 8 位字母困难模式），请核对后再提交';
+            const TIP = '验证码自动识别（内测功能，准确度较差，仅供体验；支持 4 位数字与 8 位字母困难模式），请核对后再提交';
             img.title = TIP;
             input.title = TIP;
 
@@ -671,11 +671,11 @@
     // ==================== 功能介绍弹窗 ====================
     const FEATURES = [
         ['🚀', '快速提交', '题目页一键打开提交面板，支持上一题/下一题导航。'],
-        ['⌨️', '增强编辑区', '大文本框自由编辑，自动与 Ace 双向同步，Ctrl+Enter 提交。'],
-        ['💾', '草稿自动保存', '输入自动存本地， Ctrl+S 手动保存，刷新后可一键恢复。'],
+        ['⌨️', '增强编辑区', '大文本框自由编辑，与 Ace / CodeMirror / 原生输入框双向同步，Ctrl+Enter 提交。'],
+        ['💾', '草稿自动保存', '输入自动存本地，Ctrl+S 手动保存，刷新后可一键恢复。'],
         ['✅', '提交失效修复', '解决点击提交无反应，提交时给出明确反馈。'],
         ['📊', '页内判题结果', '提交后原地展示结果，非 AC 自动展开对齐的错误表格与得分。'],
-        ['🔢', '验证码识别（内测）', '精确反色 + 62 字形模板，自动识别 4 位数字与 8 位字母困难模式；成功提交一次即自动解除困难模式。'],
+        ['🔢', '验证码识别（内测）', '内测功能，准确度较差，仅供体验：精确反色 + 模板匹配，自动填入 4 位数字与 8 位字母困难模式的最高概率结果，提交前请核对。'],
         ['🎨', '判题彩色徽章', 'AC 绿 / WA·RE·CE 红 / TLE·MLE 橙，成绩一目了然。'],
         ['🔄', '自动更新', '定期检查新版本并提示；也可按 Ctrl+Shift+U 手动检查。'],
         ['🔧', '其它', '字体调节、代码模板、状态自动刷新、列表搜索、拖拽调整编辑器高度。']
@@ -845,7 +845,7 @@
     // 1) 油猴原生：@updateURL / @downloadURL 依据 @version 自动提示更新；
     // 2) 内置检查：读取 update.json，发现新版本时就近显示——介绍弹窗打开时直接内联在
     //    弹窗内，否则显示与介绍弹窗同款居中弹窗，绝不放在角落或被弹窗遮挡。
-    // 发布新版本时只需更新根目录 oj-enhancer.user.js 与 update.json 的 version。
+    // 发布新版本时必须同步更新根目录 oj-enhancer.user.js 的 @version、SCRIPT_VERSION，以及 update.json 的 version。
     // 若部署到自己的仓库，可在控制台执行 localStorage.setItem('ojEnh_updateUrl', '你的 update.json 地址') 覆盖。
     const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update.json';
     const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
@@ -967,7 +967,7 @@
             })
             .catch(e => {
                 if (manual) {
-                    const msg = '检查更新失败：' + e.message + '（请确认仓库已推送，或点「设置更新源」自定义地址）';
+                    const msg = '检查更新失败：' + e.message + '（请检查网络是否能访问 GitHub，或点「设置更新源」自定义地址）';
                     if (slot) setIntroUpdateMsg(slot, msg, '#c0392b', '#fff0f0');
                     else toast(msg, '#db2828');
                 }
@@ -1243,7 +1243,7 @@
         // OJ 的 ready 会再设一次高度，延迟覆盖确保生效
         setTimeout(() => setEditorHeight(initialH), 300);
 
-        // 拖拽手柄：放在 Ace 容器底部，拖动调整高度
+        // 拖拽手柄：放在原编辑器容器底部，拖动调整高度
         if (ed.container && !document.getElementById('oj-editor-resizer')) {
             const handle = document.createElement('div');
             handle.id = 'oj-editor-resizer';
@@ -1441,10 +1441,10 @@
         function robustSubmit() {
             if (submitting) return;
 
-            // 1. 提交前把增强区内容同步回 Ace。
-            //    增强区已是 Ace 的实时镜像，两者通常一致；这里只处理
+            // 1. 提交前把增强区内容同步回原编辑器。
+            //    增强区已是原编辑器的实时镜像，两者通常一致；这里只处理
             //    "正在增强区输入、debounce 尚未同步"的边界，以增强区为准。
-            //    关键：不能在增强区是旧快照时盲目覆盖 Ace 的新代码。
+            //    关键：不能在增强区是旧快照时盲目覆盖编辑器的新代码。
             const area = document.getElementById('oj-enhanced-textarea');
             if (area && area.value !== ed.getValue()) ed.setValue(area.value, -1);
 
@@ -1612,7 +1612,7 @@
         const header = document.createElement('div');
         header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#2185d0;color:#fff;font-size:13px;font-weight:bold;';
         const title = document.createElement('span');
-        title.textContent = '⚡ 增强编辑区（自由增删改，自动同步到 Ace）';
+        title.textContent = '⚡ 增强编辑区（自由增删改，自动与原编辑器双向同步）';
         header.appendChild(title);
 
         const btns = document.createElement('span');
@@ -1624,7 +1624,7 @@
         area.spellcheck = false;
         area.style.cssText = 'width:100%;min-height:220px;max-height:60vh;padding:10px;border:none;outline:none;resize:vertical;font-family:Consolas,Monaco,"Courier New",monospace;font-size:14px;line-height:1.5;box-sizing:border-box;background:#fafafa;color:#222;display:block;';
 
-        // Ace → 增强区 的反向同步。
+        // 原编辑器 → 增强区 的反向同步。
         // 注意两个恶性 bug 的修复：
         // 1) 用户在增强区打字时，area.input → autoSync → ed.setValue → 触发 change，
         //    如果这里再 area.value=latest，会把 textarea 光标重置到末尾（高频跳动）。
@@ -1637,7 +1637,7 @@
             const latest = ed.getValue();
             // 增强区正在输入，或本次变化源自增强区：跳过反向同步，避免光标跳动
             if (areaIsSource || document.activeElement === area) {
-                areaIsSource = false;   // 消费标记，避免影响后续 Ace 编辑
+                areaIsSource = false;   // 消费标记，避免影响后续原编辑器输入
                 return;
             }
             if (area.value !== latest) {
@@ -1648,8 +1648,8 @@
         });
 
         const closeBtn = makeButton('收起', 'margin-left:8px;padding:2px 8px;border:none;border-radius:3px;cursor:pointer;background:#888;color:#fff;font-size:12px;', () => toggleEnhanced(false));
-        const syncBtn  = makeButton('同步到 Ace', 'margin-left:4px;padding:2px 8px;border:none;border-radius:3px;cursor:pointer;background:#21ba45;color:#fff;font-size:12px;', () => { ed.setValue(area.value, -1); toast('已同步到 Ace', '#21ba45'); });
-        const pullBtn  = makeButton('拉取 Ace', 'margin-left:4px;padding:2px 8px;border:none;border-radius:3px;cursor:pointer;background:#fbbd08;color:#333;font-size:12px;', () => { area.value = ed.getValue(); toast('已拉取 Ace 内容', '#fbbd08'); });
+        const syncBtn  = makeButton('同步到原编辑器', 'margin-left:4px;padding:2px 8px;border:none;border-radius:3px;cursor:pointer;background:#21ba45;color:#fff;font-size:12px;', () => { ed.setValue(area.value, -1); toast('已同步到原编辑器', '#21ba45'); });
+        const pullBtn  = makeButton('拉取原编辑器', 'margin-left:4px;padding:2px 8px;border:none;border-radius:3px;cursor:pointer;background:#fbbd08;color:#333;font-size:12px;', () => { area.value = ed.getValue(); toast('已拉取原编辑器内容', '#fbbd08'); });
         const submitBtn= makeButton('安全提交', 'margin-left:4px;padding:2px 8px;border:none;border-radius:3px;cursor:pointer;background:#db2828;color:#fff;font-size:12px;', () => {
             if (typeof opts.robustSubmit === 'function') opts.robustSubmit();
         });
@@ -1675,13 +1675,13 @@
 
         const tplSelect = document.createElement('select');
         tplSelect.style.cssText = 'padding:2px 6px;border:1px solid #ccc;border-radius:3px;font-size:12px;background:#fff;cursor:pointer;';
-        tplSelect.innerHTML = '<option value="">插入模板…</option><option value="c">C</option><option value="cpp">C++</option><option value="py">Python</option>';
+        tplSelect.innerHTML = '<option value="">载入模板…</option><option value="c">C</option><option value="cpp">C++</option><option value="py">Python</option>';
         tplSelect.onchange = () => {
             const tpl = TEMPLATES[tplSelect.value];
             if (!tpl) return;
-            if (area.value.trim() && !confirm('增强区已有内容，是否替换为模板？')) { tplSelect.value = ''; return; }
+            if (area.value.trim() && !confirm('增强区已有内容，载入模板会替换当前代码，是否继续？')) { tplSelect.value = ''; return; }
             area.value = tpl; ed.setValue(tpl, -1); tplSelect.value = '';
-            toast('模板已插入', '#21ba45');
+            toast('模板已载入', '#21ba45');
         };
 
         toolbar.appendChild(fontMinus); toolbar.appendChild(fontLabel); toolbar.appendChild(fontPlus);
@@ -1718,7 +1718,7 @@
         function toggleEnhanced(show) {
             wrapper.style.display = show ? 'block' : 'none';
             if (show) {
-                // 打开时用 Ace 最新内容刷新增强区（双向同步已常驻，这里保证首次打开一致）
+                // 打开时用原编辑器最新内容刷新增强区（双向同步已常驻，这里保证首次打开一致）
                 area.value = ed.getValue();
                 area.focus();
             }
