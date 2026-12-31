@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.9
+// @version      5.10
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
 // @match        https://*/*
 // @grant        none
 // @run-at       document-start
+// @noframes
 // @updateURL    https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update-check.user.js
 // @downloadURL  https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js
 // ==/UserScript==
@@ -17,7 +18,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.9';
+    const SCRIPT_VERSION = '5.10';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
@@ -73,16 +74,17 @@
         if (HUSTOJ_PAGE_RE.test(location.pathname)) { if (add(3)) return score; }
 
         // 1. HUSTOJ 模板资源路径（bs3 / syzoj / sidebar / sweet / bshark / mdui 等）
+        //    单独只值 2 分：/template/xxx/css/ 这类路径在其它网站也常见，需再配合其它特征
         const links = document.querySelectorAll('link[href], script[src]');
         for (const el of links) {
             const u = (el.getAttribute('href') || el.getAttribute('src') || '');
-            if (/template\/[a-z0-9_-]+\/(?:css|js)\//i.test(u)) { if (add(3)) return score; }
+            if (/template\/[a-z0-9_-]+\/(?:css|js)\//i.test(u)) { if (add(2)) return score; }
         }
 
         // 2. HUSTOJ 源码特征（页头控制台横幅、模板配置注释、页脚等）
-        //    剔除 script/style/pre/code 内容，避免把展示代码的页面（如源码查看器、说明文档）误判为 OJ
+        //    剔除 script/style/pre/code/textarea 内容，避免把展示代码的页面（如源码查看器、说明文档）误判为 OJ
         const html = (document.documentElement ? document.documentElement.outerHTML : '')
-            .replace(/<(script|style|pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+            .replace(/<(script|style|pre|code|textarea)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
         if (/github\.com\/zhblue\/hustoj|\$OJ_TEMPLATE|Powered by HUSTOJ|to enable mathjax in hustoj/i.test(html)) {
             if (add(3)) return score;
         }
@@ -112,8 +114,8 @@
         }
         if (add(Math.min(3, routes.size))) return score;
 
-        // 6. Semantic UI 顶栏结构（HUSTOJ 默认模板通用骨架）
-        if (document.querySelector('#menu.ui.menu, #page-header .ui.menu, #main.ui.main.container')) add(1);
+        // 注：曾经用「Semantic UI 顶栏/容器骨架」单独加 1 分，但这类骨架在非 OJ 站点也很常见，
+        // 与通用的 /template/xxx/css/ 路径相加即可凑够 3 分造成误判，因此不再作为判定特征。
         return score;
     }
 
@@ -184,20 +186,33 @@
 
     const LS = {
         get(k, d) { try { const v = localStorage.getItem('ojEnh_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-        set(k, v) { try { localStorage.setItem('ojEnh_' + k, JSON.stringify(v)); } catch {} }
+        // 返回是否写入成功：配额满或被禁用时返回 false，调用方据此提示，避免"以为存上了"
+        set(k, v) { try { localStorage.setItem('ojEnh_' + k, JSON.stringify(v)); return true; } catch { return false; } }
     };
 
     function toast(msg, color = '#2185d0') {
+        const host = document.body || document.documentElement;
+        if (!host) return;
         const el = document.createElement('div');
         el.textContent = msg;
         el.style.cssText = `position:fixed;top:80px;left:50%;transform:translateX(-50%);background:${color};color:#fff;padding:10px 18px;border-radius:6px;z-index:2147483648;font-size:14px;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.25);transition:opacity .4s;`;
-        document.body.appendChild(el);
+        host.appendChild(el);
         setTimeout(() => el.style.opacity = '0', 1800);
         setTimeout(() => el.remove(), 2300);
     }
 
     function debounce(fn, ms) {
         let t; return function (...a) { clearTimeout(t); t = setTimeout(() => fn.apply(this, a), ms); };
+    }
+
+    // 页面已加载完成（load 已触发）时立即执行，否则等 load 事件。
+    // 用于手动 Alt+Shift+O 启用或延迟识别（晚于 load）的场景，避免监听器永远不触发。
+    function onLoaded(fn) {
+        if (document.readyState === 'complete') {
+            try { fn(); } catch (e) { log('页面初始化异常', e); }
+        } else {
+            window.addEventListener('load', fn);
+        }
     }
 
     // 所有新按钮必须是 type="button"，否则在 form 内会默认 submit
@@ -267,14 +282,19 @@
         return cells.every(c => /^:?-{2,}:?$/.test(c));
     }
 
-    // 从元素提取纯文本：用 innerHTML 把 <br> 转成换行，再去掉其它标签
+    // 从元素提取纯文本：把 <br> 转成换行，再去掉其它标签
     // OJ 的错误详情用 <br> 分行，直接 textContent 会把所有行挤成一串
+    // 注意：不能用当前页面的 div.innerHTML 来解析——评测信息（如编译报错回显的源码）
+    // 可能含用户可控 HTML，塞进当前文档的 div 会触发 <img onerror> 之类的载荷；
+    // 用 DOMParser 生成惰性文档（不执行脚本、不加载资源、不触发事件）再取 textContent。
     function extractErrText(el) {
-        let html = el.innerHTML || '';
-        html = html.replace(/<br\s*\/?>/gi, '\n');
-        const tmp = document.createElement('div');
-        tmp.innerHTML = html;
-        return tmp.textContent || '';
+        const html = String((el && el.innerHTML) || '').replace(/<br\s*\/?>/gi, '\n');
+        try {
+            const doc = new DOMParser().parseFromString('<!doctype html><body>' + html + '</body>', 'text/html');
+            return (doc.body && doc.body.textContent) || '';
+        } catch (e) {
+            return '';
+        }
     }
 
     // 从错误文本里提取得分
@@ -351,8 +371,10 @@
         return html;
     }
 
+    // 转义后只用于文本节点/标签内容；引号一并转义，避免以后被误用到属性里时出问题
     function escapeHtml(s) {
-        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     // 抓取错误详情页（reinfo/ceinfo），提取错误文本并美化，插入指定容器
@@ -393,7 +415,7 @@
 
     // 美化独立错误页（reinfo.php / ceinfo.php）
     function initErrorPage() {
-        window.addEventListener('load', () => {
+        onLoaded(() => {
             const errEl = document.getElementById('errtxt');
             if (!errEl || errEl.dataset.beautified) return;
             injectErrorCSS(document);
@@ -693,6 +715,9 @@
         if (document.getElementById('oj-intro-overlay')) return;
         const overlay = document.createElement('div');
         overlay.id = 'oj-intro-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', SCRIPT_NAME + ' 功能介绍');
         overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;';
         const card = document.createElement('div');
         card.style.cssText = 'width:min(560px,100%);max-height:86vh;overflow:auto;background:var(--card,#fff);color:var(--card-foreground,#1a1a1a);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);font-family:var(--font-sans,sans-serif);';
@@ -776,17 +801,23 @@
         ok.type = 'button';
         ok.textContent = '开始使用';
         ok.style.cssText = 'padding:9px 26px;border:none;border-radius:8px;background:linear-gradient(135deg,#2f80ed,#8b5cf6);color:#fff;font-size:14px;font-weight:600;cursor:pointer;';
-        ok.onclick = () => overlay.remove();
+        ok.onclick = () => closeIntro();
         foot.appendChild(checkBtn);
         foot.appendChild(ok);
         card.appendChild(foot);
 
+        // 所有关闭入口都走同一函数，确保 Esc 监听器一并移除（避免残留监听器与内存泄漏）
+        function closeIntro() {
+            overlay.remove();
+            document.removeEventListener('keydown', onIntroKey);
+        }
+        function onIntroKey(e) {
+            if (e.key === 'Escape') closeIntro();
+        }
         overlay.appendChild(card);
-        overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
-        document.addEventListener('keydown', function esc(e) {
-            if (e.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', esc); }
-        });
-        document.body.appendChild(overlay);
+        overlay.addEventListener('click', e => { if (e.target === overlay) closeIntro(); });
+        document.addEventListener('keydown', onIntroKey);
+        (document.body || document.documentElement).appendChild(overlay);
     }
 
     // ==================== 顶栏 Logo ====================
@@ -825,7 +856,8 @@
         label.style.cssText = 'display:flex;flex-direction:column;line-height:1.15;';
         const name = document.createElement('span');
         name.textContent = SCRIPT_NAME;
-        name.style.cssText = 'font-size:12px;font-weight:600;color:#2c3e50;letter-spacing:.2px;';
+        // 继承所在导航栏的文字颜色，避免暗色模板下固定深色字看不见
+        name.style.cssText = 'font-size:12px;font-weight:600;color:inherit;letter-spacing:.2px;';
         const verRow = document.createElement('div');
         verRow.style.cssText = 'display:flex;align-items:center;gap:5px;margin-top:2px;';
         // 版本印章：小号描边、轻微倾斜，像盖章
@@ -882,9 +914,30 @@
         return 0;
     }
 
+    // 更新源/下载地址校验：只接受 https；本机调试例外允许 http://localhost 与 http://127.0.0.1。
+    // 目的：即使 localStorage 里的 ojEnh_updateUrl 被同源页面脚本或控制台改写，
+    // 也不会把用户导向 http、javascript:、data: 等非安全地址。
+    function isSafeUpdateUrl(raw) {
+        if (typeof raw !== 'string') return false;
+        const s = raw.trim();
+        if (!/^https?:\/\//i.test(s)) return false;   // 必须是完整的 http(s) 地址，不接受相对路径或其它协议
+        try {
+            const u = new URL(s);
+            if (u.username || u.password) return false;
+            if (u.protocol === 'https:') return true;
+            return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+        } catch (e) {
+            return false;
+        }
+    }
+
+    // 返回通过校验的下载地址（绝对 URL）；缺失或不安全时返回 ''，调用方不得打开
     function resolveDownloadUrl(info) {
         const baseUrl = LS.get('updateUrl', UPDATE_MANIFEST_URL);
-        return (info && info.download) || baseUrl.replace(/update\.json.*$/, 'oj-enhancer.user.js');
+        const explicit = (info && typeof info.download === 'string') ? info.download.trim() : '';
+        const cand = explicit || (typeof baseUrl === 'string' ? baseUrl.replace(/update\.json.*$/, 'oj-enhancer.user.js') : '');
+        if (!isSafeUpdateUrl(cand)) return '';
+        try { return new URL(cand.trim(), location.href).href; } catch (e) { return ''; }
     }
 
     // 介绍弹窗内的更新结果槽；打开介绍弹窗时才存在
@@ -905,7 +958,8 @@
     // 构建「发现新版本」的操作卡片，内联与居中弹窗共用
     function buildUpdateCard(info, compact) {
         const latest = String(info.version || '');
-        const dl = resolveDownloadUrl(info);
+        const dl = isSafeUpdateUrl(info.download) ? String(info.download).trim() : resolveDownloadUrl(info);
+        if (!dl) return null;   // 下载地址未通过校验，不生成更新卡片
         const card = document.createElement('div');
         card.style.cssText = compact
             ? 'padding:12px 14px;border:1px solid #f4b183;border-radius:8px;background:#fff8f0;color:#333;font-size:12px;line-height:1.5;'
@@ -932,7 +986,8 @@
             }
         });
         const now = makeButton('立即更新', 'padding:7px 18px;border:none;border-radius:8px;background:linear-gradient(135deg,#f2711c,#e06c00);color:#fff;cursor:pointer;font-size:13px;font-weight:600;', () => {
-            window.open(dl, '_blank');
+            if (!isSafeUpdateUrl(dl)) { toast('下载地址无效，已取消', '#db2828'); return; }
+            window.open(dl, '_blank', 'noopener');
             // 点击后停在当前卡片给出明确指引：油猴确认安装 + 刷新网页，
             // 避免用户以为点完更新就已生效（已打开的页面仍运行旧脚本）。
             card.innerHTML = '';
@@ -956,8 +1011,13 @@
     // 介绍弹窗未打开时使用：与介绍弹窗同款居中弹窗（层级最高，不会被遮挡）
     function showUpdateModal(info) {
         if (document.getElementById('oj-update-dialog')) return;
+        const updateCard = buildUpdateCard(info, false);
+        if (!updateCard) return;
         const overlay = document.createElement('div');
         overlay.id = 'oj-update-dialog';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', SCRIPT_NAME + ' 版本更新');
         overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px;';
         const card = document.createElement('div');
         card.style.cssText = 'width:min(460px,100%);background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;font-family:sans-serif;';
@@ -965,12 +1025,15 @@
         head.style.cssText = 'padding:18px 24px;background:linear-gradient(135deg,#2f80ed,#8b5cf6);color:#fff;font-size:16px;font-weight:600;';
         head.textContent = SCRIPT_NAME + ' · 版本更新';
         card.appendChild(head);
-        card.appendChild(buildUpdateCard(info, false));
+        card.appendChild(updateCard);
         overlay.appendChild(card);
+        const closeModal = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+        const onKey = (e) => { if (e.key === 'Escape') { LS.set('dismissedUpdate', String(info.version || '')); closeModal(); } };
         overlay.addEventListener('click', e => {
-            if (e.target === overlay) { LS.set('dismissedUpdate', String(info.version || '')); overlay.remove(); }
+            if (e.target === overlay) { LS.set('dismissedUpdate', String(info.version || '')); closeModal(); }
         });
-        document.body.appendChild(overlay);
+        document.addEventListener('keydown', onKey);
+        (document.body || document.documentElement).appendChild(overlay);
     }
 
     function checkUpdate(manual) {
@@ -979,12 +1042,29 @@
             if (slot) setIntroUpdateMsg(slot, '正在检查更新…', '#2f80ed', 'rgba(47,128,237,.1)');
             else toast('正在检查更新…', '#2185d0');
         }
-        const url = LS.get('updateUrl', UPDATE_MANIFEST_URL);
-        fetch(url, { cache: 'no-store' })
+        const fail = (msg) => {
+            if (!manual) return;
+            const text = '检查更新失败：' + msg + '（请检查网络是否能访问 GitHub，或点「设置更新源」自定义地址）';
+            if (slot) setIntroUpdateMsg(slot, text, '#c0392b', '#fff0f0');
+            else toast(text, '#db2828');
+        };
+        const raw = LS.get('updateUrl', UPDATE_MANIFEST_URL);
+        const url = (typeof raw === 'string' && raw.trim()) ? raw.trim() : UPDATE_MANIFEST_URL;
+        // 更新源只允许 https（本机调试可用 http://localhost）：即使 ojEnh_updateUrl 被改写，
+        // 也不会向任意 http / 内网 / 非 HTTP 地址发起请求
+        if (!isSafeUpdateUrl(url)) { fail('更新源地址不安全，仅支持 https:// 地址'); return; }
+
+        const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 15000) : null;
+        const opts = { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
+        if (ctrl) opts.signal = ctrl.signal;
+
+        fetch(url, opts)
             .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
             .then(info => {
+                if (!info || typeof info !== 'object') throw new Error('更新清单格式不正确');
                 LS.set('lastUpdateCheck', Date.now());
-                const latest = String(info && info.version || '').trim();
+                const latest = String(info.version || '').trim().slice(0, 32);
                 if (!latest) {
                     if (manual) setIntroUpdateMsg(slot, '未能获取版本信息，请稍后重试', '#db2828', '#fff0f0');
                     return;
@@ -994,32 +1074,42 @@
                     return;
                 }
                 if (!manual && LS.get('dismissedUpdate', '') === latest) return;
-                if (slot) {
+                // 下载地址同样必须通过 https 校验；清单里的版本号与更新说明只作为纯文本展示
+                const dl = resolveDownloadUrl(info);
+                if (!dl) {
+                    if (manual) setIntroUpdateMsg(slot, '更新清单中的下载地址无效（仅支持 https），已忽略本次更新', '#db2828', '#fff0f0');
+                    return;
+                }
+                const safeInfo = { version: latest, notes: String(info.notes || '').slice(0, 500), download: dl };
+                const card = slot ? buildUpdateCard(safeInfo, true) : null;
+                if (slot && card) {
                     slot.innerHTML = '';
-                    slot.appendChild(buildUpdateCard(info, true));
-                } else {
-                    showUpdateModal(info);
+                    slot.appendChild(card);
+                } else if (!slot) {
+                    showUpdateModal(safeInfo);
                 }
             })
-            .catch(e => {
-                if (manual) {
-                    const msg = '检查更新失败：' + e.message + '（请检查网络是否能访问 GitHub，或点「设置更新源」自定义地址）';
-                    if (slot) setIntroUpdateMsg(slot, msg, '#c0392b', '#fff0f0');
-                    else toast(msg, '#db2828');
-                }
-            });
+            .catch(e => { fail(e && e.message ? e.message : '网络异常'); })
+            .then(() => { if (timer) clearTimeout(timer); });
     }
 
     function configureUpdateUrl() {
         const current = LS.get('updateUrl', '');
         const input = window.prompt(
-            '输入你的 update.json 在线地址（留空并确定可恢复默认 GitHub 源）：\n例如 https://raw.githubusercontent.com/用户名/仓库/main/update.json',
+            '输入你的 update.json 在线地址（仅支持 https://，留空并确定可恢复默认 GitHub 源）：\n例如 https://raw.githubusercontent.com/用户名/仓库/main/update.json',
             current
         );
         if (input === null) return;
         const url = input.trim();
-        if (url) LS.set('updateUrl', url);
-        else localStorage.removeItem('ojEnh_updateUrl');
+        if (url && !isSafeUpdateUrl(url)) {
+            toast('更新源地址无效：仅支持 https:// 开头的地址（本机调试可用 http://localhost）', '#db2828');
+            return;
+        }
+        if (url) {
+            if (!LS.set('updateUrl', url)) { toast('保存失败：浏览器本地存储已满或被禁用', '#db2828'); return; }
+        } else {
+            try { localStorage.removeItem('ojEnh_updateUrl'); } catch (e) {}
+        }
         toast(url ? '更新源已保存，正在检查…' : '已恢复默认更新源', '#2185d0');
         checkUpdate(true);
     }
@@ -1083,12 +1173,19 @@
         setTimeout(recheck, 2500);
         if (window.MutationObserver) {
             try {
+                // 复检需要序列化整页 HTML，开销不小：对突变做 200ms 合并，避免重页面加载期间卡顿
+                let obsTimer = null;
                 const obs = new MutationObserver(() => {
                     if (started) { obs.disconnect(); return; }
-                    if (isHustoj()) { obs.disconnect(); startEnhancer(); }
+                    if (obsTimer) return;
+                    obsTimer = setTimeout(() => {
+                        obsTimer = null;
+                        if (started) { obs.disconnect(); return; }
+                        if (isHustoj()) { obs.disconnect(); startEnhancer(); }
+                    }, 200);
                 });
                 obs.observe(document.documentElement || document, { childList: true, subtree: true });
-                setTimeout(() => obs.disconnect(), 6000);
+                setTimeout(() => { obs.disconnect(); if (obsTimer) { clearTimeout(obsTimer); obsTimer = null; } }, 6000);
             } catch (e) {}
         }
     }
@@ -1097,7 +1194,7 @@
 
     // ==================== 题目页 ====================
     function initProblemPage() {
-        window.addEventListener('load', () => {
+        onLoaded(() => {
             const params = new URLSearchParams(location.search);
             const cid = params.get('cid');
             const pid = parseInt(params.get('pid'));
@@ -1110,7 +1207,7 @@
                         btn.style.display = 'none';
                         const t = document.querySelector('a[onclick="transform()"]');
                         if (t) t.click();
-                        else if (cid && !isNaN(pid)) window.open(`submitpage.php?cid=${cid}&pid=${pid}&langmask=16777214`, '_blank');
+                        else if (cid && !isNaN(pid)) window.open(`submitpage.php?cid=${cid}&pid=${pid}&langmask=16777214`, '_blank', 'noopener');
                     });
                 btn.id = 'oj-quick-submit';
                 btn.onmouseover = () => btn.style.transform = 'scale(1.06)';
@@ -1322,10 +1419,31 @@
         let fontSize = LS.get('fontSize', 14);
         try { ed.setFontSize(fontSize + 'px'); } catch {}
 
-        // 保存草稿
+        // 保存草稿。返回是否真正写入成功；localStorage 写满时先清理本项目其它题目的旧草稿
+        // 再重试一次，仍失败则返回 false，由手动保存处给出明确失败提示（不静默丢数据）。
+        const pruneOtherDrafts = () => {
+            let removed = false;
+            try {
+                for (let i = localStorage.length - 1; i >= 0; i--) {
+                    const k = localStorage.key(i);
+                    if (k && k.indexOf('ojEnh_draft_') === 0 && k !== 'ojEnh_' + draftKey) {
+                        localStorage.removeItem(k);
+                        removed = true;
+                    }
+                }
+            } catch (e) {}
+            return removed;
+        };
         const saveDraft = () => {
             const code = ed.getValue();
-            if (code.trim()) LS.set(draftKey, { code, time: Date.now() });
+            if (!code.trim()) return true;
+            const payload = { code, time: Date.now() };
+            if (LS.set(draftKey, payload)) return true;
+            return pruneOtherDrafts() && LS.set(draftKey, payload);
+        };
+        const saveDraftManually = (okMsg) => {
+            if (saveDraft()) toast(okMsg, '#21ba45');
+            else toast('草稿保存失败：浏览器本地存储已满或被禁用，请立即手动备份代码', '#db2828');
         };
         const saveDraftDebounced = debounce(saveDraft, 1000);
         ed.on('change', saveDraftDebounced);
@@ -1360,10 +1478,12 @@
         }
 
         let resultPollTimer = null;   // 上一次的轮询定时器，重新提交时先停掉
+        let pollSeq = 0;              // 轮询代次：重新提交后，旧请求迟到的响应一律丢弃
 
         // 在提交区下方展示判题结果，不跳转页面，方便继续改代码重新提交
         function showResultPanel(solutionId) {
             if (resultPollTimer) { clearInterval(resultPollTimer); resultPollTimer = null; }
+            const mySeq = ++pollSeq;
             injectErrorCSS(document);   // 状态徽章样式
 
             // 复用或创建面板
@@ -1390,6 +1510,7 @@
             openLink.textContent = '状态页';
             openLink.href = BASE + 'status.php?solution_id=' + solutionId;
             openLink.target = '_blank';
+            openLink.rel = 'noopener noreferrer';
             openLink.style.cssText = 'color:#fff;margin-right:10px;font-size:12px;';
             const closeBtn = makeButton('收起', 'padding:2px 8px;border:none;border-radius:3px;background:rgba(255,255,255,.25);color:#fff;cursor:pointer;font-size:12px;', () => { panel.style.display = 'none'; });
             headBtns.appendChild(openLink);
@@ -1415,8 +1536,11 @@
             const maxTries = 90;   // 最多约 3 分钟
 
             resultPollTimer = setInterval(function () {
+                if (mySeq !== pollSeq) return;   // 已被新的提交取代
                 tries++;
                 httpGet('status-ajax.php?solution_id=' + solutionId).then(function (data) {
+                    // 旧提交的响应可能晚于新一次提交到达：丢弃，否则会误清新提交的轮询定时器
+                    if (mySeq !== pollSeq) return;
                     const text = String(data == null ? '' : data).trim();
                     const ra = text.split(',');
                     const result = parseInt(ra[0], 10);
@@ -1593,7 +1717,7 @@
         injectEnhancedEditor(ed, aceEditable, {
             onFontSize: size => { try { ed.setFontSize(size + 'px'); } catch {} LS.set('fontSize', size); },
             getFontSize: () => fontSize,
-            saveDraft: () => { saveDraft(); toast('草稿已保存', '#21ba45'); },
+            saveDraft: () => saveDraftManually('草稿已保存'),
             getSubmitted: () => submitted,
             markSubmitted,
             robustSubmit
@@ -1601,14 +1725,14 @@
 
         // 恢复草稿提示
         const draft = LS.get(draftKey);
-        if (draft && draft.code && draft.code.trim() !== ed.getValue().trim()) {
+        if (draft && typeof draft.code === 'string' && draft.code.trim() && draft.code.trim() !== ed.getValue().trim()) {
             showRestoreBar(draft, ed);
         }
 
         // 快捷键 Ctrl+S
         document.addEventListener('keydown', e => {
             if (e.ctrlKey && e.key.toLowerCase() === 's') {
-                e.preventDefault(); saveDraft(); toast('草稿已保存 (Ctrl+S)', '#21ba45');
+                e.preventDefault(); saveDraftManually('草稿已保存 (Ctrl+S)');
             }
         });
     }
@@ -1618,7 +1742,10 @@
         // 放在底部居中，避开提交页顶部的验证码输入框与提交按钮
         bar.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid #2185d0;border-radius:6px;padding:10px 16px;z-index:999998;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.15);display:flex;gap:12px;align-items:center;';
         const time = new Date(draft.time).toLocaleString();
-        bar.innerHTML = `<span>💾 发现 ${time} 的草稿，是否恢复？</span>`;
+        // 用 textContent 写入，不拼接 HTML（draft.time 来自本地存储，可能被改写成异常值）
+        const msg = document.createElement('span');
+        msg.textContent = `💾 发现 ${time} 的草稿，是否恢复？`;
+        bar.appendChild(msg);
         const restore = makeButton('恢复', 'padding:3px 10px;border:none;border-radius:3px;background:#21ba45;color:#fff;cursor:pointer;font-size:12px;', () => {
             ed.setValue(draft.code, -1);
             const area = document.getElementById('oj-enhanced-textarea');
@@ -1770,7 +1897,7 @@
 
     // ==================== 状态页 ====================
     function initStatusPage() {
-        window.addEventListener('load', () => {
+        onLoaded(() => {
             if (document.getElementById('oj-auto-refresh')) return;
 
             const runningWords = ['Pending', 'Compiling', 'Running', 'Judging', '等待', '编译中', '运行', '评测'];
@@ -1812,7 +1939,7 @@
 
     // ==================== 题目列表搜索 ====================
     function initProblemListPage() {
-        window.addEventListener('load', () => {
+        onLoaded(() => {
             if (document.getElementById('oj-problem-search')) return;
             const table = document.querySelector('table');
             if (!table) return;

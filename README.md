@@ -96,6 +96,8 @@ OJ-Enhancer/
 localStorage.setItem('ojEnh_updateUrl', 'https://raw.githubusercontent.com/你的用户名/你的仓库/main/update.json');
 ```
 
+> 更新源地址以及 `update.json` 里的 `download` 下载地址只接受 `https://`（本机调试可用 `http://localhost` 或 `http://127.0.0.1`）；其他协议或格式不正确的地址会被直接忽略，不会发起请求或打开链接。
+
 **发版注意**：只要改了脚本、安装器或文案，就**必须同步递增** `oj-enhancer.user.js` 的 `@version` 与 `SCRIPT_VERSION`、`update-check.user.js` 的 `@version`、以及 `update.json` 的 `version`，否则已安装的用户收不到更新。
 
 ### 二次修改与署名说明

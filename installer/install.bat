@@ -12,13 +12,20 @@ echo.
 set "CHROME_EXT_ID=dhdgffkkebhmkfjojejmpbldmpobfkfo"
 set "EDGE_EXT_ID=iikmkjmpaadaobahmlepeloendndfphd"
 set "FF_EXT_ID=firefox@tampermonkey.net"
-set "PROJECT_DIR=%~dp0.."
+for %%I in ("%~dp0..") do set "PROJECT_DIR=%%~fI"
 
 rem --- 1. 定位脚本文件 ---
+rem 优先使用主脚本 oj-enhancer.user.js；不能直接用 *.user.js 通配，
+rem 否则会误选只含版本元数据的 update-check.user.js，导致导入的不是插件本体。
 set "USERSCRIPT="
-for %%F in ("%PROJECT_DIR%\*.user.js") do set "USERSCRIPT=%%~fF"
+if exist "%PROJECT_DIR%\oj-enhancer.user.js" set "USERSCRIPT=%PROJECT_DIR%\oj-enhancer.user.js"
 if not defined USERSCRIPT (
-    echo [错误] 没有在当前项目目录中找到 .user.js 脚本文件：
+    for %%F in ("%PROJECT_DIR%\*.user.js") do (
+        if /i not "%%~nxF"=="update-check.user.js" if not defined USERSCRIPT set "USERSCRIPT=%%~fF"
+    )
+)
+if not defined USERSCRIPT (
+    echo [错误] 没有在当前项目目录中找到可安装的 .user.js 脚本文件：
     echo   %PROJECT_DIR%
     echo.
     pause
@@ -130,13 +137,13 @@ rem --- 3. 检查 Tampermonkey ---
 :CHECK_TM
 set "TM_FOUND=0"
 if "!BROWSER_KIND!"=="EDGE" (
-    for %%P in ("Default" "Profile 1" "Profile 2") do (
-        if exist "%USER_DATA%\%%~P\Extensions\%EDGE_EXT_ID%" set "TM_FOUND=1"
-        if exist "%USER_DATA%\%%~P\Extensions\%CHROME_EXT_ID%" set "TM_FOUND=1"
+    for /d %%P in ("%USER_DATA%\*") do (
+        if exist "%%~fP\Extensions\%EDGE_EXT_ID%" set "TM_FOUND=1"
+        if exist "%%~fP\Extensions\%CHROME_EXT_ID%" set "TM_FOUND=1"
     )
 ) else if "!BROWSER_KIND!"=="CHROME" (
-    for %%P in ("Default" "Profile 1" "Profile 2") do (
-        if exist "%USER_DATA%\%%~P\Extensions\%CHROME_EXT_ID%" set "TM_FOUND=1"
+    for /d %%P in ("%USER_DATA%\*") do (
+        if exist "%%~fP\Extensions\%CHROME_EXT_ID%" set "TM_FOUND=1"
     )
 ) else if "!BROWSER_KIND!"=="FIREFOX" (
     for /d %%P in ("%APPDATA%\Mozilla\Firefox\Profiles\*") do (
@@ -157,13 +164,13 @@ if "!TM_FOUND!"=="0" (
 
     set "TM_FOUND=0"
     if "!BROWSER_KIND!"=="EDGE" (
-        for %%P in ("Default" "Profile 1" "Profile 2") do (
-            if exist "%USER_DATA%\%%~P\Extensions\%EDGE_EXT_ID%" set "TM_FOUND=1"
-            if exist "%USER_DATA%\%%~P\Extensions\%CHROME_EXT_ID%" set "TM_FOUND=1"
+        for /d %%P in ("%USER_DATA%\*") do (
+            if exist "%%~fP\Extensions\%EDGE_EXT_ID%" set "TM_FOUND=1"
+            if exist "%%~fP\Extensions\%CHROME_EXT_ID%" set "TM_FOUND=1"
         )
     ) else if "!BROWSER_KIND!"=="CHROME" (
-        for %%P in ("Default" "Profile 1" "Profile 2") do (
-            if exist "%USER_DATA%\%%~P\Extensions\%CHROME_EXT_ID%" set "TM_FOUND=1"
+        for /d %%P in ("%USER_DATA%\*") do (
+            if exist "%%~fP\Extensions\%CHROME_EXT_ID%" set "TM_FOUND=1"
         )
     ) else if "!BROWSER_KIND!"=="FIREFOX" (
         for /d %%P in ("%APPDATA%\Mozilla\Firefox\Profiles\*") do (
