@@ -1,6 +1,6 @@
 {
-  "version": "5.11",
+  "version": "5.12",
   "date": "2026-12-31",
-  "notes": "修复 Windows 安装器在手动指定浏览器路径时误报「路径不存在」导致无法继续的问题；修复状态页自动刷新在出现「运行错误」等已完结结果时每 3 秒无限重载的问题；上一版修复：安装器误打开 update-check.user.js、自动更新仅接受 https、评测报错惰性解析、草稿保存失败提示、过期评测结果竞态。",
+  "notes": "修复自动更新在无法直连 raw.githubusercontent.com 的网络下报「Failed to fetch」的问题：默认更新源仍为官方 GitHub 仓库，增加同仓库 jsDelivr 镜像自动回退，下载地址同步映射到可用镜像；修复 Windows 安装器自定义浏览器路径判断、状态页已完结结果无限自动刷新。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }

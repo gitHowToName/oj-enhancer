@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.11
+// @version      5.12
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -18,7 +18,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.11';
+    const SCRIPT_VERSION = '5.12';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
@@ -767,7 +767,7 @@
 
         const tip = document.createElement('div');
         tip.style.cssText = 'margin-top:12px;padding:10px 14px;border-radius:8px;background:rgba(47,128,237,.1);font-size:12px;line-height:1.6;';
-        tip.textContent = '提示：点击顶栏 Logo 可再次查看本介绍；按 Ctrl+Shift+U 检查更新，默认从 GitHub 仓库自动获取最新版本；若某个页面未能自动识别为本 OJ，可按 Alt+Shift+O 手动启用。';
+        tip.textContent = '提示：点击顶栏 Logo 可再次查看本介绍；按 Ctrl+Shift+U 检查更新，默认从官方 GitHub 仓库自动获取最新版本（不可达时自动切换镜像）；若某个页面未能自动识别为本 OJ，可按 Alt+Shift+O 手动启用。';
         body.appendChild(tip);
 
         // 检查结果内联区：在介绍弹窗内直接显示，不另开角落横幅、不被遮挡
@@ -899,8 +899,19 @@
     //    弹窗内，否则显示与介绍弹窗同款居中弹窗，绝不放在角落或被弹窗遮挡。
     // 发布新版本时必须同步更新 oj-enhancer.user.js 的 @version 与 SCRIPT_VERSION、
     // update-check.user.js 的 @version，以及 update.json 的 version。
+    // 默认更新源固定为官方 GitHub 仓库：raw.githubusercontent.com 为主源（推送后立即可见）。
+    // 官方 raw 地址在部分网络（如国内）可能无法直连，此时按顺序自动回退到 jsDelivr 对
+    // 同一官方仓库的镜像（内容由 jsDelivr 直接从该 GitHub 仓库同步，分支缓存最长约 12 小时）。
     // 若部署到自己的仓库，可在控制台执行 localStorage.setItem('ojEnh_updateUrl', '你的 update.json 地址') 覆盖。
     const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update.json';
+    const OFFICIAL_MIRRORS = [
+        'https://cdn.jsdelivr.net/gh/gitHowToName/oj-enhancer@main/update.json',
+        'https://fastly.jsdelivr.net/gh/gitHowToName/oj-enhancer@main/update.json',
+        'https://gcore.jsdelivr.net/gh/gitHowToName/oj-enhancer@main/update.json',
+        'https://testingcf.jsdelivr.net/gh/gitHowToName/oj-enhancer@main/update.json'
+    ];
+    const DEFAULT_UPDATE_SOURCES = [UPDATE_MANIFEST_URL].concat(OFFICIAL_MIRRORS);
+    const UPDATE_SOURCE_TIMEOUT_MS = 6000;
     const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
     function compareVersion(a, b) {
@@ -931,13 +942,29 @@
         }
     }
 
+    // 清单经 jsDelivr 镜像取得、但 download 仍是官方 raw.githubusercontent.com 地址时，
+    // 映射到同一镜像，避免用户点「立即更新」又跳到不可达的地址
+    function mirrorDownloadUrl(downloadUrl, sourceUrl) {
+        try {
+            const src = new URL(sourceUrl);
+            if (!/(^|\.)jsdelivr\.net$/i.test(src.hostname)) return downloadUrl;
+            const m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i.exec(downloadUrl);
+            if (!m) return downloadUrl;
+            return 'https://' + src.hostname + '/gh/' + m[1] + '/' + m[2] + '@' + m[3] + '/' + m[4];
+        } catch (e) { return downloadUrl; }
+    }
+
     // 返回通过校验的下载地址（绝对 URL）；缺失或不安全时返回 ''，调用方不得打开
-    function resolveDownloadUrl(info) {
+    function resolveDownloadUrl(info, sourceUrl) {
         const baseUrl = LS.get('updateUrl', UPDATE_MANIFEST_URL);
         const explicit = (info && typeof info.download === 'string') ? info.download.trim() : '';
         const cand = explicit || (typeof baseUrl === 'string' ? baseUrl.replace(/update\.json.*$/, 'oj-enhancer.user.js') : '');
         if (!isSafeUpdateUrl(cand)) return '';
-        try { return new URL(cand.trim(), location.href).href; } catch (e) { return ''; }
+        try {
+            let abs = new URL(cand.trim(), location.href).href;
+            if (sourceUrl) abs = mirrorDownloadUrl(abs, sourceUrl);
+            return isSafeUpdateUrl(abs) ? abs : '';
+        } catch (e) { return ''; }
     }
 
     // 介绍弹窗内的更新结果槽；打开介绍弹窗时才存在
@@ -1036,67 +1063,95 @@
         (document.body || document.documentElement).appendChild(overlay);
     }
 
+    // 读取单个更新源的清单（带超时）；失败时 reject，由调用方决定是否回退到下一个源
+    function fetchManifestOnce(url) {
+        return new Promise((resolve, reject) => {
+            const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+            const timer = setTimeout(() => {
+                try { if (ctrl) ctrl.abort(); } catch (e) {}
+                reject(new Error('请求超时'));
+            }, UPDATE_SOURCE_TIMEOUT_MS);
+            const opts = { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
+            if (ctrl) opts.signal = ctrl.signal;
+            const finish = (fn, v) => { clearTimeout(timer); fn(v); };
+            fetch(url, opts)
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(info => finish(resolve, info), err => finish(reject, err || new Error('网络异常')));
+        });
+    }
+
+    // 依次尝试各更新源，返回 { info, source }；全部失败时抛出最后一个错误
+    async function fetchManifestWithFallback(sources) {
+        let lastError = null;
+        for (let i = 0; i < sources.length; i++) {
+            try {
+                const info = await fetchManifestOnce(sources[i]);
+                return { info: info, source: sources[i] };
+            } catch (e) {
+                lastError = e;
+            }
+        }
+        throw lastError || new Error('没有可用的更新源');
+    }
+
     function checkUpdate(manual) {
         const slot = introUpdateSlot();
         if (manual) {
             if (slot) setIntroUpdateMsg(slot, '正在检查更新…', '#2f80ed', 'rgba(47,128,237,.1)');
             else toast('正在检查更新…', '#2185d0');
         }
+        let hint = '请检查网络能否访问官方 GitHub 仓库或其镜像，或点「设置更新源」自定义地址';
         const fail = (msg) => {
             if (!manual) return;
-            const text = '检查更新失败：' + msg + '（请检查网络是否能访问 GitHub，或点「设置更新源」自定义地址）';
+            const text = '检查更新失败：' + msg + '（' + hint + '）';
             if (slot) setIntroUpdateMsg(slot, text, '#c0392b', '#fff0f0');
             else toast(text, '#db2828');
         };
-        const raw = LS.get('updateUrl', UPDATE_MANIFEST_URL);
-        const url = (typeof raw === 'string' && raw.trim()) ? raw.trim() : UPDATE_MANIFEST_URL;
-        // 更新源只允许 https（本机调试可用 http://localhost）：即使 ojEnh_updateUrl 被改写，
-        // 也不会向任意 http / 内网 / 非 HTTP 地址发起请求
-        if (!isSafeUpdateUrl(url)) { fail('更新源地址不安全，仅支持 https:// 地址'); return; }
+        let sources = DEFAULT_UPDATE_SOURCES.slice();
+        const raw = LS.get('updateUrl', '');
+        if (typeof raw === 'string' && raw.trim()) {
+            const custom = raw.trim();
+            hint = '请检查网络能否访问该更新源，或在「设置更新源」中清空以恢复默认官方源';
+            // 自定义更新源只允许 https（本机调试可用 http://localhost）：即使 ojEnh_updateUrl 被改写，
+            // 也不会向任意 http / 内网地址发起请求；自定义源只请求该地址，不再回退官方镜像
+            if (!isSafeUpdateUrl(custom)) { fail('更新源地址不安全，仅支持 https:// 地址'); return; }
+            sources = [custom];
+        }
 
-        const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 15000) : null;
-        const opts = { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' };
-        if (ctrl) opts.signal = ctrl.signal;
-
-        fetch(url, opts)
-            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-            .then(info => {
-                if (!info || typeof info !== 'object') throw new Error('更新清单格式不正确');
-                LS.set('lastUpdateCheck', Date.now());
-                const latest = String(info.version || '').trim().slice(0, 32);
-                if (!latest) {
-                    if (manual) setIntroUpdateMsg(slot, '未能获取版本信息，请稍后重试', '#db2828', '#fff0f0');
-                    return;
-                }
-                if (compareVersion(latest, SCRIPT_VERSION) <= 0) {
-                    if (manual) setIntroUpdateMsg(slot, '✓ 当前已是最新版本 v' + SCRIPT_VERSION, '#1b7f3a', '#eafaf0');
-                    return;
-                }
-                if (!manual && LS.get('dismissedUpdate', '') === latest) return;
-                // 下载地址同样必须通过 https 校验；清单里的版本号与更新说明只作为纯文本展示
-                const dl = resolveDownloadUrl(info);
-                if (!dl) {
-                    if (manual) setIntroUpdateMsg(slot, '更新清单中的下载地址无效（仅支持 https），已忽略本次更新', '#db2828', '#fff0f0');
-                    return;
-                }
-                const safeInfo = { version: latest, notes: String(info.notes || '').slice(0, 500), download: dl };
-                const card = slot ? buildUpdateCard(safeInfo, true) : null;
-                if (slot && card) {
-                    slot.innerHTML = '';
-                    slot.appendChild(card);
-                } else if (!slot) {
-                    showUpdateModal(safeInfo);
-                }
-            })
-            .catch(e => { fail(e && e.message ? e.message : '网络异常'); })
-            .then(() => { if (timer) clearTimeout(timer); });
+        fetchManifestWithFallback(sources).then(({ info, source }) => {
+            if (!info || typeof info !== 'object') throw new Error('更新清单格式不正确');
+            LS.set('lastUpdateCheck', Date.now());
+            const latest = String(info.version || '').trim().slice(0, 32);
+            if (!latest) {
+                if (manual) setIntroUpdateMsg(slot, '未能获取版本信息，请稍后重试', '#db2828', '#fff0f0');
+                return;
+            }
+            if (compareVersion(latest, SCRIPT_VERSION) <= 0) {
+                if (manual) setIntroUpdateMsg(slot, '✓ 当前已是最新版本 v' + SCRIPT_VERSION, '#1b7f3a', '#eafaf0');
+                return;
+            }
+            if (!manual && LS.get('dismissedUpdate', '') === latest) return;
+            // 下载地址同样必须通过 https 校验；清单里的版本号与更新说明只作为纯文本展示
+            const dl = resolveDownloadUrl(info, source);
+            if (!dl) {
+                if (manual) setIntroUpdateMsg(slot, '更新清单中的下载地址无效（仅支持 https），已忽略本次更新', '#db2828', '#fff0f0');
+                return;
+            }
+            const safeInfo = { version: latest, notes: String(info.notes || '').slice(0, 500), download: dl };
+            const card = slot ? buildUpdateCard(safeInfo, true) : null;
+            if (slot && card) {
+                slot.innerHTML = '';
+                slot.appendChild(card);
+            } else if (!slot) {
+                showUpdateModal(safeInfo);
+            }
+        }).catch(e => { fail(e && e.message ? e.message : '网络异常'); });
     }
 
     function configureUpdateUrl() {
         const current = LS.get('updateUrl', '');
         const input = window.prompt(
-            '输入你的 update.json 在线地址（仅支持 https://，留空并确定可恢复默认 GitHub 源）：\n例如 https://raw.githubusercontent.com/用户名/仓库/main/update.json',
+            '输入自定义 update.json 在线地址（仅支持 https://；留空并确定可恢复默认官方源）：\n默认源为官方 GitHub 仓库（不可达时自动尝试同仓库镜像）：\n' + UPDATE_MANIFEST_URL,
             current
         );
         if (input === null) return;
