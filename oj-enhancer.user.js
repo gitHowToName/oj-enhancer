@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.12
+// @version      5.13
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -18,7 +18,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.12';
+    const SCRIPT_VERSION = '5.13';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
@@ -900,17 +900,20 @@
     // 发布新版本时必须同步更新 oj-enhancer.user.js 的 @version 与 SCRIPT_VERSION、
     // update-check.user.js 的 @version，以及 update.json 的 version。
     // 默认更新源固定为官方 GitHub 仓库：raw.githubusercontent.com 为主源（推送后立即可见）。
-    // 官方 raw 地址在部分网络（如国内）可能无法直连，此时按顺序自动回退到 jsDelivr 对
-    // 同一官方仓库的镜像（内容由 jsDelivr 直接从该 GitHub 仓库同步，分支缓存最长约 12 小时）。
+    // 官方 raw 地址在部分网络（如国内）可能无法直连，此时按顺序回退：
+    //   1) GitHub 官方 API（api.github.com，内容实时、不受 CDN 缓存影响）；
+    //   2) jsDelivr 对同一官方仓库的镜像（内容自动从该 GitHub 仓库同步，分支缓存最长约 12 小时）。
     // 若部署到自己的仓库，可在控制台执行 localStorage.setItem('ojEnh_updateUrl', '你的 update.json 地址') 覆盖。
-    const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update.json';
+    const OFFICIAL_REPO = 'gitHowToName/oj-enhancer';
+    const UPDATE_MANIFEST_URL = 'https://raw.githubusercontent.com/' + OFFICIAL_REPO + '/main/update.json';
+    const OFFICIAL_API_MANIFEST_URL = 'https://api.github.com/repos/' + OFFICIAL_REPO + '/contents/update.json?ref=main';
     const OFFICIAL_MIRRORS = [
-        'https://cdn.jsdelivr.net/gh/gitHowToName/oj-enhancer@main/update.json',
-        'https://fastly.jsdelivr.net/gh/gitHowToName/oj-enhancer@main/update.json',
-        'https://gcore.jsdelivr.net/gh/gitHowToName/oj-enhancer@main/update.json',
-        'https://testingcf.jsdelivr.net/gh/gitHowToName/oj-enhancer@main/update.json'
+        'https://cdn.jsdelivr.net/gh/' + OFFICIAL_REPO + '@main/update.json',
+        'https://fastly.jsdelivr.net/gh/' + OFFICIAL_REPO + '@main/update.json',
+        'https://gcore.jsdelivr.net/gh/' + OFFICIAL_REPO + '@main/update.json',
+        'https://testingcf.jsdelivr.net/gh/' + OFFICIAL_REPO + '@main/update.json'
     ];
-    const DEFAULT_UPDATE_SOURCES = [UPDATE_MANIFEST_URL].concat(OFFICIAL_MIRRORS);
+    const DEFAULT_UPDATE_SOURCES = [UPDATE_MANIFEST_URL, OFFICIAL_API_MANIFEST_URL].concat(OFFICIAL_MIRRORS);
     const UPDATE_SOURCE_TIMEOUT_MS = 6000;
     const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
@@ -942,15 +945,19 @@
         }
     }
 
-    // 清单经 jsDelivr 镜像取得、但 download 仍是官方 raw.githubusercontent.com 地址时，
-    // 映射到同一镜像，避免用户点「立即更新」又跳到不可达的地址
+    // 清单经非 raw 通道（GitHub API 或 jsDelivr 镜像）取得、但 download 仍是官方
+    // raw.githubusercontent.com 地址时，映射到同一可用通道，避免用户点「立即更新」
+    // 又跳到不可达的地址。镜像通道用同一镜像域名；API 通道改用 cdn.jsdelivr.net。
     function mirrorDownloadUrl(downloadUrl, sourceUrl) {
         try {
             const src = new URL(sourceUrl);
-            if (!/(^|\.)jsdelivr\.net$/i.test(src.hostname)) return downloadUrl;
+            let mirrorHost = '';
+            if (/(^|\.)jsdelivr\.net$/i.test(src.hostname)) mirrorHost = src.hostname;
+            else if (/(^|\.)api\.github\.com$/i.test(src.hostname)) mirrorHost = 'cdn.jsdelivr.net';
+            if (!mirrorHost) return downloadUrl;
             const m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i.exec(downloadUrl);
             if (!m) return downloadUrl;
-            return 'https://' + src.hostname + '/gh/' + m[1] + '/' + m[2] + '@' + m[3] + '/' + m[4];
+            return 'https://' + mirrorHost + '/gh/' + m[1] + '/' + m[2] + '@' + m[3] + '/' + m[4];
         } catch (e) { return downloadUrl; }
     }
 
@@ -1063,6 +1070,29 @@
         (document.body || document.documentElement).appendChild(overlay);
     }
 
+    // GitHub contents API 返回 base64 编码的文件内容，这里解码为 UTF-8 文本再解析为清单
+    function decodeBase64Utf8(b64) {
+        const bin = atob(String(b64).replace(/\s+/g, ''));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        if (typeof TextDecoder === 'function') return new TextDecoder('utf-8').decode(bytes);
+        let s = '';
+        for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+        return decodeURIComponent(escape(s));
+    }
+
+    // 把不同更新源的响应统一成脚本自己的清单对象：
+    // raw / jsDelivr 直接返回 update.json；api.github.com 返回 { encoding:'base64', content:'...' }
+    function normalizeManifest(url, data) {
+        if (/^https:\/\/api\.github\.com\//i.test(url)) {
+            if (!data || data.encoding !== 'base64' || typeof data.content !== 'string') {
+                throw new Error('更新清单格式不正确');
+            }
+            return JSON.parse(decodeBase64Utf8(data.content));
+        }
+        return data;
+    }
+
     // 读取单个更新源的清单（带超时）；失败时 reject，由调用方决定是否回退到下一个源
     function fetchManifestOnce(url) {
         return new Promise((resolve, reject) => {
@@ -1076,6 +1106,7 @@
             const finish = (fn, v) => { clearTimeout(timer); fn(v); };
             fetch(url, opts)
                 .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(data => normalizeManifest(url, data))
                 .then(info => finish(resolve, info), err => finish(reject, err || new Error('网络异常')));
         });
     }

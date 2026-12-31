@@ -66,7 +66,7 @@ A：安装器已按中文 Windows 命令行环境做好编码处理，正常不�
 A：本插件面向 HUSTOJ 系 OJ，不绑定固定网址。页面结构相似的站点大多可用；草稿、模板、提交修复等通用功能适配度较高，验证码识别则是按特定渲染参数标定的，换站点可能识别不准，此时会安全降级为手动输入，不影响其它功能。
 
 **Q：自动更新提示「检查更新失败」？**
-A：默认更新源是官方 GitHub 仓库，若当前网络无法直连 `raw.githubusercontent.com`，脚本会自动回退到同一官方仓库的 jsDelivr 镜像（`cdn.jsdelivr.net` 等）；全部失败才提示错误。请先确认网络是否可用，稍后按 `Ctrl+Shift+U` 重试；也可在介绍弹窗左下角点小字「设置更新源」填写自己的 `update.json` 地址，留空确定可恢复默认官方源。
+A：默认更新源是官方 GitHub 仓库，若当前网络无法直连 `raw.githubusercontent.com`，脚本会自动回退到 GitHub 官方 API 与同一官方仓库的 jsDelivr 镜像（`cdn.jsdelivr.net` 等）；全部失败才提示错误。请先确认网络是否可用，稍后按 `Ctrl+Shift+U` 重试；也可在介绍弹窗左下角点小字「设置更新源」填写自己的 `update.json` 地址，留空确定可恢复默认官方源。
 
 **Q：在 GitHub 等代码网站也弹出了插件提示？**
 A：v5.8 之前，源码页面里出现 HUSTOJ 特征文字可能被误判为本 OJ；v5.8 起已排除常见代码托管与脚本分发站点，升级后刷新页面即可，不影响 OJ 上的正常使用。
@@ -92,7 +92,12 @@ OJ-Enhancer/
 
 **自动更新怎么工作**：油猴按脚本头部的 `@updateURL` 定期检查版本，该地址指向轻量的 `update-check.user.js`（只含版本号和安装地址），所以**日常检查不会下载整份脚本**；只有你确认更新时，油猴才会按 `@downloadURL` 下载完整脚本并弹出安装确认。脚本内另外每 12 小时读取一次 `update.json` 做补充检查，同样只拉取几百字节。
 
-**默认更新源固定为官方 GitHub 仓库**：`https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update.json`（推送新版本后立即可见）。由于部分网络（如国内）无法直连 GitHub raw，内置检查会按顺序自动回退到 jsDelivr 对**同一官方仓库**的镜像（`cdn.jsdelivr.net` / `fastly.jsdelivr.net` / `gcore.jsdelivr.net` / `testingcf.jsdelivr.net` 的 `/gh/gitHowToName/oj-enhancer@main/`）；若清单经镜像取得，点「立即更新」时下载地址也会映射到同一镜像，避免又跳到不可达的 GitHub raw。分支镜像最长约 12 小时缓存，官方 raw 可达时无延迟。
+**默认更新源固定为官方 GitHub 仓库**：`https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/update.json`（推送新版本后立即可见）。由于部分网络（如国内）无法直连 GitHub raw，内置检查会按顺序自动回退，全部指向**同一官方仓库**：
+
+1. GitHub 官方 API：`https://api.github.com/repos/gitHowToName/oj-enhancer/contents/update.json?ref=main`（实时内容、不受 CDN 缓存影响；返回的 base64 内容由脚本解码）；
+2. jsDelivr 镜像：`cdn.jsdelivr.net` / `fastly.jsdelivr.net` / `gcore.jsdelivr.net` / `testingcf.jsdelivr.net` 的 `/gh/gitHowToName/oj-enhancer@main/`（分支缓存最长约 12 小时）。
+
+若清单经 API 或镜像取得，点「立即更新」时下载地址（清单里的 `download` 仍是官方 raw 地址）会自动映射到可用通道（API 通道映射到 `cdn.jsdelivr.net`，镜像通道用同一镜像域名），避免又跳到不可达的 GitHub raw。所有请求每源 6 秒超时，依次尝试直到成功。
 
 如果要换成自己的仓库，把 `oj-enhancer.user.js`（`@updateURL`、`@downloadURL` + `UPDATE_MANIFEST_URL` + `OFFICIAL_MIRRORS`）、`update-check.user.js`（`@downloadURL`、`@updateURL`）和 `update.json`（`download`）里的 `gitHowToName/oj-enhancer` 替换为你的用户名/仓库名，再推到公开仓库即可。临时测试也可以在浏览器控制台执行：
 
