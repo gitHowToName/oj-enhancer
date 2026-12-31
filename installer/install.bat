@@ -121,7 +121,7 @@ set "CUSTOM_EXE="
 set /p "CUSTOM_EXE=请输入浏览器主程序路径（直接回车则退出）："
 if not defined CUSTOM_EXE exit /b 1
 set "CUSTOM_EXE=!CUSTOM_EXE:"=!"
-if not exist "!CUSTOM_EXE%" (
+if not exist "!CUSTOM_EXE!" (
     echo [错误] 这个路径不存在：!CUSTOM_EXE!
     pause
     exit /b 1

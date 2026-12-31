@@ -1,6 +1,6 @@
 {
-  "version": "5.10",
+  "version": "5.11",
   "date": "2026-12-31",
-  "notes": "修复 Windows 安装器误把 update-check.user.js 当作脚本打开的问题；自动更新只接受 https 更新源与下载地址并增加超时；评测报错信息改为惰性解析，避免被其中 HTML 触发脚本；草稿保存失败会明确提示并自动清理旧草稿；修复过期评测结果干扰新提交等问题。",
+  "notes": "修复 Windows 安装器在手动指定浏览器路径时误报「路径不存在」导致无法继续的问题；修复状态页自动刷新在出现「运行错误」等已完结结果时每 3 秒无限重载的问题；上一版修复：安装器误打开 update-check.user.js、自动更新仅接受 https、评测报错惰性解析、草稿保存失败提示、过期评测结果竞态。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }

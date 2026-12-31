@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.10
+// @version      5.11
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -18,7 +18,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.10';
+    const SCRIPT_VERSION = '5.11';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
@@ -1901,9 +1901,16 @@
             if (document.getElementById('oj-auto-refresh')) return;
 
             const runningWords = ['Pending', 'Compiling', 'Running', 'Judging', '等待', '编译中', '运行', '评测'];
+            // 终态关键词：「运行错误」包含「运行」、「自动评测通过」包含「评测」，
+            // 若只看运行词，已出结果的行会让 hasRunning 永远为真 → 页面每 3 秒无限重载。
+            // 结果列同时含运行词与终态词的行视为已完成。
+            const doneWords = ['正确', '错误', '超限', '通过', '完成', 'Accepted', 'Wrong', 'Error', 'Limit', 'Exceeded'];
             const hasRunning = () => {
                 const cells = document.querySelectorAll('td');
-                for (const c of cells) if (runningWords.some(w => c.textContent.includes(w))) return true;
+                for (const c of cells) {
+                    const t = c.textContent;
+                    if (runningWords.some(w => t.includes(w)) && !doneWords.some(w => t.includes(w))) return true;
+                }
                 return false;
             };
 
