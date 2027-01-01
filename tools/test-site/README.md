@@ -9,6 +9,10 @@
 
 ## 快速开始
 
+**Windows 最省事：双击 `start-test-site.bat`**。它会自动寻找 Python 3.8+（依次尝试 `py` 启动器、`python` / `python3` 命令、常见安装目录，不依赖 PATH），自动打开浏览器进入测试指引页；端口 8765 被占用时会自动顺延到 8766、8767… 并提示实际地址。使用期间保持那个黑色窗口打开，按 `Ctrl+C` 或直接关掉窗口即可停止。找不到 Python 时会给出安装指引并自动打开 Python 官网下载页。想静默启动、不弹浏览器可以设环境变量 `OJ_TEST_SITE_NO_OPEN=1`，也可以带参数透传，例如 `start-test-site.bat --port 9000`。
+
+其他系统或想手动启动：
+
 ```bash
 # 在项目根目录（oj-enhancer.user.js 所在目录）执行
 python tools/test-site/serve.py
@@ -17,7 +21,7 @@ python tools/test-site/serve.py
 #   http://127.0.0.1:8765/problemset.php （题目列表）
 ```
 
-可选参数：`--port 9000` 换端口、`--host 0.0.0.0` 允许局域网访问（默认只监听本机 127.0.0.1）、`--open` 启动后自动打开浏览器。Windows 上也可以用 `pythonw` 或在资源管理器里关联运行，用 `Ctrl+C` 停止。
+可选参数：`--port 9000` 换端口（显式指定时被占用会直接报错退出；不指定则默认从 8765 起自动找空闲端口）、`--host 0.0.0.0` 允许局域网访问（默认只监听本机 127.0.0.1）、`--open` 启动后自动打开浏览器。用 `Ctrl+C` 停止。
 
 ## 让脚本跑起来（三选一，别同时用）
 
@@ -71,7 +75,7 @@ python tools/test-site/serve.py
 | `/` → `/problemset.php` | 题目列表（6 道题，支持题单搜索） |
 | `/problem.php?cid=1&pid=0..5` | 题目详情（快速提交、上下题） |
 | `/submitpage.php?cid=1&pid=0` | 提交页（代码框、语言、验证码、辅助测试按钮） |
-| `/vcode.php` | 验证码 PNG（60×24，4 位数字；`?mode=alpha` 为 120×24、8 位字母困难模式） |
+| `/vcode.php` | 验证码 PNG（60×24，4 位数字；`?mode=alpha` 为 120×24、8 位字母困难模式）。提交页渲染时请求地址带 `?code=xxxx` 以固定本次答案（供自动化探针稳定拿到验证码，OCR 仍按像素识别）；不带 `code` 参数则随机生成并刷新答案 |
 | `/submit.php`（`?ajax`） | 接收提交：成功返回纯数字编号；验证码错返回文字；频繁返回 `0` |
 | `/status-ajax.php?solution_id=N` | 轮询结果，返回 `result,memory,time` |
 | `/status.php` | 状态页；`?pending=1` 临时加一行「运行并评判」（约 8 秒后变「正确」，用于验证自动刷新自动停止） |

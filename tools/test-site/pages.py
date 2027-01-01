@@ -200,10 +200,14 @@ function toggleVcodeCheck() {
 """
 
 
-def submit_page(pid, vcode_check, notice=""):
+def submit_page(pid, vcode_check, notice="", vcode_code=""):
     p = _find_problem(pid)
     vcode_state = "开启（提交时会校验验证码）" if vcode_check else "关闭（提交时不校验验证码）"
     notice_html = ("<div class=\"notice\">%s</div>\n" % esc(notice)) if notice else ""
+    # vcode_code 由服务端渲染时生成（纯数字），让图片地址带上当前答案：
+    # 这样自动化探针可以直接知道正确验证码，不必和异步的 OCR 抢时间。
+    # 普通手动测试不受影响，OCR 依然是从图片像素里识别。
+    vcode_src = "vcode.php?code=" + vcode_code if vcode_code else "vcode.php"
     body = (
         "<h2>提交代码 — %s. %s</h2>\n" % (p["id"], esc(p["title"])) +
         notice_html +
@@ -225,7 +229,7 @@ def submit_page(pid, vcode_check, notice=""):
         "  <div class=\"field vcode-row\">\n"
         "    <label for=\"vcode-input\">验证码</label>\n"
         "    <input id=\"vcode-input\" name=\"vcode\" type=\"text\" size=\"8\" autocomplete=\"off\">\n"
-        "    <img id=\"vcode\" src=\"vcode.php\" width=\"60\" height=\"24\" alt=\"验证码\" title=\"点击刷新\" onclick=\"refreshVcode()\">\n"
+        "    <img id=\"vcode\" src=\"" + vcode_src + "\" width=\"60\" height=\"24\" alt=\"验证码\" title=\"点击刷新\" onclick=\"refreshVcode()\">\n"
         "    <a href=\"#\" class=\"link-btn\" onclick=\"refreshVcode(); return false;\">换一张</a>\n"
         "  </div>\n"
         "  <div class=\"field\">\n"

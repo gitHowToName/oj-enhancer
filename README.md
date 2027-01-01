@@ -118,9 +118,8 @@ localStorage.setItem('ojEnh_updateUrl', JSON.stringify('https://raw.githubuserco
 
 **本地测试站（不用真实 OJ 也能测全部功能）**：`tools/test-site/` 是一个只用 Python 标准库写的迷你 HUSTOJ，页面文件名、DOM 结构、验证码图像几何都与真实系统对齐；数据只在内存里，不写磁盘、不联网。
 
-```bash
-python tools/test-site/serve.py     # 启动后打开 http://127.0.0.1:8765/guide.html
-```
+- **Windows 一键启动**：双击 `tools/test-site/start-test-site.bat`，自动找 Python、自动开浏览器（端口 8765 被占用会自动顺延到下一个可用端口并提示实际地址）；保持窗口打开，`Ctrl+C` 或关窗口即停止。
+- 其他系统 / 手动启动：在项目根目录执行 `python tools/test-site/serve.py`，然后打开 `http://127.0.0.1:8765/guide.html`。
 
 - 已装油猴：直接打开页面即可；没装油猴：任意页面加 `?__inject=1` 会把当前仓库里的脚本作为普通脚本注入，例如 `http://127.0.0.1:8765/problemset.php?__inject=1`。
 - 在源代码里写 `// expect: WA`（可选 `AC/TLE/MLE/OLE/RE/CE/PE/WAIT/RATE`）即可指定模拟的评测结果，用来测结果面板、错误表格与得分、编译错误和频率限制提示。

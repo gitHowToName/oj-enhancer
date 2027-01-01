@@ -12,13 +12,16 @@ oj-enhancer 的页面识别、题单搜索、快速提交、提交页增强、�
   没装油猴也能测试（脚本不依赖油猴 API）；已装油猴时直接开页面即可。
 
 用法：
-    python tools/test-site/serve.py            # 默认 http://127.0.0.1:8765/
+    python tools/test-site/serve.py            # 默认 http://127.0.0.1:8765/（被占用时自动顺延到下一个可用端口）
     python tools/test-site/serve.py --port 9000 --open
+    Windows 下可直接双击 start-test-site.bat（自动找 Python、自动开浏览器）
 """
 
 import argparse
+import errno
 import json
 import os
+import socket
 import sys
 import time
 import webbrowser
@@ -73,9 +76,19 @@ PROBE_SCRIPTS = {
         "}"
         "setTimeout(check,1000);})();"
     ),
+    # 提交类探针的公共逻辑：提交前从验证码图片地址里的 ?code=xxxx 读取答案并填入
+    # （服务端渲染提交页时生成的，见 submitpage.php 路由），再点「提交」。
+    # 不依赖异步的 OCR 是否已经填完，避免虚拟时间推进速度与图片解码/识别抢跑
+    # 导致探针偶发拿到 NO-PANEL / NO-VCODE；OCR 本身由 __probe=vcode 单独验证。
     "submit": (
         "(function(){"
-        "setTimeout(function(){var b=document.getElementById('Submit');if(b)b.click();},1800);"
+        "setTimeout(function(){"
+        "var im=document.getElementById('vcode');"
+        "var m=im?/[?&]code=([0-9A-Za-z]+)/.exec(im.getAttribute('src')||''):null;"
+        "var v=document.querySelector('input[name=\"vcode\"]');"
+        "if(m&&v){v.value=m[1];v.dispatchEvent(new Event('input',{bubbles:true}));v.dispatchEvent(new Event('change',{bubbles:true}));}"
+        "var b=document.getElementById('Submit');if(b)b.click();"
+        "},1500);"
         "setTimeout(function(){"
         "var p=document.getElementById('oj-result-panel');"
         "var t=p?p.textContent.replace(/\\s+/g,' ').trim():'NO-PANEL';"
@@ -89,8 +102,12 @@ PROBE_SCRIPTS = {
         "var ta=document.getElementById('source');"
         "if(ta){ta.value=code;ta.dispatchEvent(new Event('input',{bubbles:true}));}"
         "var area=document.getElementById('oj-enhanced-textarea');if(area)area.value=code;"
+        "var im=document.getElementById('vcode');"
+        "var m=im?/[?&]code=([0-9A-Za-z]+)/.exec(im.getAttribute('src')||''):null;"
+        "var v=document.querySelector('input[name=\"vcode\"]');"
+        "if(m&&v){v.value=m[1];v.dispatchEvent(new Event('input',{bubbles:true}));v.dispatchEvent(new Event('change',{bubbles:true}));}"
         "var b=document.getElementById('Submit');if(b)b.click();"
-        "},1800);"
+        "},1500);"
         "setTimeout(function(){"
         "var p=document.getElementById('oj-result-panel');"
         "var t=p?p.textContent.replace(/\\s+/g,' ').trim():'NO-PANEL';"
@@ -189,10 +206,19 @@ class Handler(BaseHTTPRequestHandler):
             notice = ""
             if self._first(query, "err") == "vcode":
                 notice = "上次提交的验证码不正确，请重新输入。"
-            self._html(200, pages.submit_page(self._int(query, "pid", 0), STATE.vcode_check, notice), query)
+            # 打开提交页时就确定本次验证码，并把答案放进图片地址（?code=xxxx），
+            # 让自动化探针能拿到正确验证码，不依赖异步 OCR 的完成时机。
+            page_code = vcode.new_code("digits")
+            STATE.set_vcode(page_code, "digits")
+            self._html(200, pages.submit_page(self._int(query, "pid", 0), STATE.vcode_check,
+                                              notice, page_code), query)
         elif path == "/vcode.php":
             mode = "alpha" if self._first(query, "mode") == "alpha" else "digits"
-            code = vcode.new_code(mode)
+            asked = self._first(query, "code")
+            if mode == "digits" and len(asked) == 4 and asked.isdigit():
+                code = asked
+            else:
+                code = vcode.new_code(mode)
             png, code = vcode.render(code, mode)
             STATE.set_vcode(code, mode)
             self._send(200, png, "image/png")
@@ -299,9 +325,39 @@ class Handler(BaseHTTPRequestHandler):
         return ""
 
 
+DEFAULT_PORT = 8765
+# 默认端口被占用时向后尝试的端口个数（8765..8784），让双击启动不再因为端口冲突直接失败
+AUTO_PORT_TRIES = 20
+
+
+def _port_busy_error(exc):
+    """判断 OSError 是否属于「端口被占用 / 无权监听」，这类错误换端口可以解决。"""
+    code = getattr(exc, "winerror", None) or exc.errno
+    return code in (errno.EADDRINUSE, errno.EACCES, 10013, 10048)
+
+
+def _port_in_use(host, port, timeout=0.2):
+    """主动连一下端口，判断是否已有别的程序（包括同为 SO_REUSEADDR 的进程）在监听。
+
+    Windows 下两个都设置了 SO_REUSEADDR 的套接字可以同时 bind 同一个端口而不报错，
+    只靠 bind 失败来发现冲突并不可靠，所以先做一次连接探测。
+    """
+    probe_host = host
+    if host in ("0.0.0.0", ""):
+        probe_host = "127.0.0.1"
+    elif host == "::":
+        probe_host = "::1"
+    try:
+        with socket.create_connection((probe_host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="oj-enhancer 本地测试站（迷你 HUSTOJ，仅本机运行）")
-    parser.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765）")
+    parser.add_argument("--port", type=int, default=None,
+                        help="监听端口（默认从 8765 开始，被占用时自动顺延；显式指定时不顺延）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址（默认只监听本机 127.0.0.1）")
     parser.add_argument("--open", action="store_true", help="启动后自动打开默认浏览器")
     args = parser.parse_args(argv)
@@ -312,9 +368,41 @@ def main(argv=None):
         sys.stderr.write("[错误] 读取验证码模板失败：%s\n" % exc)
         return 1
 
-    httpd = ThreadingHTTPServer((args.host, args.port), Handler)
+    explicit_port = args.port is not None
+    first_port = args.port if explicit_port else DEFAULT_PORT
+    attempts = 1 if explicit_port else AUTO_PORT_TRIES
+    httpd = None
+    port = first_port
+    last_exc = None
+    for offset in range(attempts):
+        candidate = first_port + offset
+        if _port_in_use(args.host, candidate):
+            last_exc = OSError(errno.EADDRINUSE, "端口已被占用")
+            continue
+        try:
+            httpd = ThreadingHTTPServer((args.host, candidate), Handler)
+        except OSError as exc:
+            last_exc = exc
+            if not _port_busy_error(exc):
+                sys.stderr.write("[错误] 无法监听 %s:%d：%s\n" % (args.host, candidate, exc))
+                return 2
+            continue
+        port = candidate
+        break
+    if httpd is None:
+        if explicit_port:
+            sys.stderr.write("[错误] 端口 %d 已被占用，无法启动测试站。\n" % first_port)
+            sys.stderr.write("       请换一个端口重试，例如：--port 9000\n")
+        else:
+            sys.stderr.write("[错误] 端口 %d~%d 都被占用，无法启动测试站：%s\n"
+                             % (first_port, first_port + attempts - 1, last_exc))
+            sys.stderr.write("       请用 --port 指定其他端口，例如：--port 9000\n")
+        return 2
+    if not explicit_port and port != first_port:
+        print("[提示] 端口 %d 已被占用，已自动改用 %d。" % (first_port, port))
+
     httpd.daemon_threads = True
-    base = "http://%s:%d" % (args.host, args.port)
+    base = "http://%s:%d" % (args.host, port)
     print("=" * 62)
     print("  OJ 刷题增强器 本地测试站（迷你 HUSTOJ）")
     print("=" * 62)

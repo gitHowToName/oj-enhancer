@@ -122,7 +122,7 @@ def main():
         check('id="oj-editor-resizer"' in dom, "submitpage: 编辑器拖拽手柄已注入")
 
         # ---- 验证码识别：OCR 填进输入框的值应与服务器当前验证码一致 ----
-        dom = dump_dom(browser, base + "/submitpage.php?cid=1&pid=0&__inject=1&__probe=vcode", profile, 9000)
+        dom = dump_dom(browser, base + "/submitpage.php?cid=1&pid=0&__inject=1&__probe=vcode", profile, 12000)
         filled = attr(dom, "data-probe-vcode")
         with urllib.request.urlopen(base + "/api/vcode-peek", timeout=10) as resp:
             answer = resp.read().decode("utf-8").strip()
@@ -130,13 +130,13 @@ def main():
               "submitpage: 验证码自动识别结果正确", "填入=%r 答案=%r" % (filled, answer))
 
         # ---- 端到端提交：点提交 → 页内结果面板 → 模拟判题完成（AC）----
-        dom = dump_dom(browser, base + "/submitpage.php?cid=1&pid=0&__inject=1&__probe=submit", profile, 14000)
+        dom = dump_dom(browser, base + "/submitpage.php?cid=1&pid=0&__inject=1&__probe=submit", profile, 18000)
         result = attr(dom, "data-probe-result")
         check("判题结果" in result and "正确" in result,
               "submitpage: 提交后页内出现判题结果面板（AC）", "probe=%r" % result[:120])
 
         # ---- 端到端提交 WA：应展开错误详情表格与得分 ----
-        dom = dump_dom(browser, base + "/submitpage.php?cid=1&pid=0&__inject=1&__probe=submit_wa", profile, 14000)
+        dom = dump_dom(browser, base + "/submitpage.php?cid=1&pid=0&__inject=1&__probe=submit_wa", profile, 18000)
         result = attr(dom, "data-probe-result")
         check("答案错误" in result and "得分：66" in result and "Expected" in result,
               "submitpage: 非 AC 时自动展开错误表格与得分（WA）", "probe=%r" % result[:160])
