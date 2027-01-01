@@ -1,0 +1,200 @@
+/* 本地测试站样式：模拟 HUSTOJ bs3 模板的观感，仅用于测试 oj-enhancer 的界面注入 */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f3f5f8;
+  color: #1f2937;
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+a { color: #1f6fd1; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.ui.menu {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 18px;
+  background: #2185d0;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+}
+.ui.menu .item {
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.ui.menu .item:hover { background: rgba(255, 255, 255, .16); text-decoration: none; }
+.ui.menu .item.active { background: rgba(255, 255, 255, .24); }
+.ui.menu .brand { font-size: 16px; font-weight: 700; margin-right: 10px; }
+.ui.menu .right.menu { margin-left: auto; display: flex; align-items: center; }
+
+.ui.container {
+  max-width: 1000px;
+  margin: 22px auto 48px;
+  padding: 0 18px;
+}
+
+h2 { font-size: 21px; margin: 0 0 12px; }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+
+.meta { color: #6b7280; font-size: 13px; margin-bottom: 14px; }
+
+.note {
+  margin: 12px 0;
+  padding: 9px 12px;
+  border-left: 3px solid #2185d0;
+  border-radius: 4px;
+  background: #eaf4fc;
+  color: #33506b;
+  font-size: 13px;
+}
+
+.notice {
+  margin: 12px 0;
+  padding: 9px 12px;
+  border-left: 3px solid #e67e22;
+  border-radius: 4px;
+  background: #fff7e8;
+  color: #7a4a08;
+  font-size: 13px;
+}
+
+.ui.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+}
+.ui.table th,
+.ui.table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #edf0f3;
+  text-align: left;
+  vertical-align: top;
+}
+.ui.table thead th { background: #f1f4f8; color: #475569; font-weight: 600; }
+.ui.table tbody tr:last-child td { border-bottom: none; }
+.ui.table tbody tr:hover { background: #fafcff; }
+.ui.table td.empty { color: #8a94a3; text-align: center; padding: 22px; }
+
+.ui.button {
+  display: inline-block;
+  padding: 8px 18px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+  color: #334155;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ui.button:hover { background: #f8fafc; text-decoration: none; }
+.ui.button.primary { background: #2185d0; border-color: #1b78c0; color: #fff; }
+.ui.button.primary:hover { background: #1b78c0; }
+.ui.button[disabled] { opacity: .65; cursor: default; }
+
+.ui.buttons { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+.field { margin: 12px 0; }
+.field label { display: block; font-weight: 600; margin-bottom: 5px; color: #334155; }
+
+input[type="text"],
+input[type="password"],
+select,
+textarea {
+  padding: 7px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #fff;
+  color: #111827;
+  font-size: 14px;
+}
+input[type="text"]:focus,
+input[type="password"]:focus,
+select:focus,
+textarea:focus { outline: 2px solid #9ec8f0; outline-offset: 1px; }
+
+#source {
+  display: block;
+  width: 100%;
+  min-height: 220px;
+  font-family: Consolas, "SFMono-Regular", Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+  tab-size: 4;
+}
+
+.vcode-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vcode-row label { display: inline; margin: 0; }
+#vcode { border: 1px solid #cbd5e1; border-radius: 3px; cursor: pointer; vertical-align: middle; }
+.link-btn { font-size: 13px; }
+
+.statement {
+  background: #fff;
+  border-radius: 6px;
+  padding: 16px 20px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+}
+.statement p { margin: 6px 0; }
+.statement pre {
+  margin: 6px 0;
+  padding: 10px 12px;
+  background: #f6f8fa;
+  border-radius: 4px;
+  font-family: Consolas, Menlo, monospace;
+  font-size: 13px;
+  overflow: auto;
+}
+
+.problem-actions { margin: 16px 0; }
+
+.testbox {
+  margin: 20px 0;
+  padding: 12px 16px;
+  border: 1px dashed #b8c4d4;
+  border-radius: 6px;
+  background: #fbfdff;
+  font-size: 13px;
+  color: #3b4a5c;
+}
+.testbox ul { margin: 6px 0 0; padding-left: 20px; }
+.testbox li { margin: 4px 0; }
+.testbox code,
+.note code { background: #eef2f7; padding: 1px 5px; border-radius: 3px; font-family: Consolas, Menlo, monospace; }
+button.mini {
+  padding: 2px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  background: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+button.mini:hover { background: #f1f5f9; }
+
+pre {
+  padding: 12px 14px;
+  background: #f6f8fa;
+  border-radius: 6px;
+  overflow: auto;
+  font-family: Consolas, Menlo, monospace;
+  font-size: 13px;
+}
+
+/* 题目/错误详情里的美化表格与状态页里的结果列在注入后由脚本自己的样式接管，
+   这里只给未注入时一个基本可读的样子 */
+#errtxt {
+  background: #fff;
+  border-radius: 6px;
+  padding: 14px 16px;
+  line-height: 2;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+  word-break: break-word;
+}
+.login-form { max-width: 360px; background: #fff; padding: 18px 20px; border-radius: 6px; box-shadow: 0 1px 4px rgba(15, 23, 42, .08); }

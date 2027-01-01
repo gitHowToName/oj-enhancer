@@ -62,6 +62,10 @@
 **Q：双击安装器后中文显示乱码？**
 A：安装器已按中文 Windows 命令行环境做好编码处理，正常不会出现乱码。若你改动过 `install.bat`，请保持 **GBK 编码 + CRLF 换行**，不要另存为 UTF-8。
 
+**Q：双击 `installer/install.bat` 没反应、一闪而过，或提示找不到脚本？**
+A：v5.14 已修复一个常见原因：**项目路径里带括号或 `&`** 时（例如浏览器重复下载生成的 `oj-enhancer-main (1)` 目录、解压到 `Program Files (x86)` 下等），旧版安装器会因为批处理的解析规则出错而直接退出或找不到脚本。更新到 v5.14（或更新安装器文件）后重试即可，现在路径含空格、中文、括号、`&`、`!`、`%`、`^` 都能正常安装。
+另外注意两点：① 请先在资源管理器里把压缩包**完整解压**再双击运行，不要在压缩软件的预览窗口里直接双击 `install.bat`（那样只会临时解出这一个文件，旁边没有 `oj-enhancer.user.js`，会提示找不到脚本）；② 如果 Windows 弹出「打开文件 - 安全警告」或 SmartScreen 拦截，需要先点「运行」/「仍要运行」。
+
 **Q：在别的学校的 OJ 上能用吗？**
 A：本插件面向 HUSTOJ 系 OJ，不绑定固定网址。页面结构相似的站点大多可用；草稿、模板、提交修复等通用功能适配度较高，验证码识别则是按特定渲染参数标定的，换站点可能识别不准，此时会安全降级为手动输入，不影响其它功能。
 
@@ -82,12 +86,15 @@ A：不会。脚本只在浏览器本地运行，数据保存在本地存储中�
 
 ```
 OJ-Enhancer/
-├── oj-enhancer.user.js      # 主脚本（油猴加载的就是它）
-├── update-check.user.js     # 轻量版本元数据，供油猴日常更新检查（仅几百字节）
-├── update.json              # 版本清单，供脚本内置检查读取
-├── installer/install.bat    # Windows 一键安装器（GBK 编码）
-├── LICENSE                  # GPL-3.0 许可证
-└── README.md                # 本说明
+├── oj-enhancer.user.js          # 主脚本（油猴加载的就是它）
+├── update-check.user.js         # 轻量版本元数据，供油猴日常更新检查（仅几百字节）
+├── update.json                  # 版本清单，供脚本内置检查读取
+├── installer/install.bat        # Windows 一键安装器（GBK 编码）
+├── tools/
+│   ├── test-site/               # 本地测试站（迷你 HUSTOJ）+ 无头浏览器冒烟测试
+│   └── test_update_fallback.js  # 更新源回退与下载地址映射的单元测试（node）
+├── LICENSE                      # GPL-3.0 许可证
+└── README.md                    # 本说明
 ```
 
 **自动更新怎么工作**：油猴按脚本头部的 `@updateURL` 定期检查版本，该地址指向轻量的 `update-check.user.js`（只含版本号和安装地址），所以**日常检查不会下载整份脚本**；只有你确认更新时，油猴才会按 `@downloadURL` 下载完整脚本并弹出安装确认。脚本内另外每 12 小时读取一次 `update.json` 做补充检查，同样只拉取几百字节。
@@ -108,6 +115,18 @@ localStorage.setItem('ojEnh_updateUrl', JSON.stringify('https://raw.githubuserco
 > 自定义更新源只请求该地址本身（不回退官方镜像）；清空（留空确定）即恢复默认官方源。
 
 维护者可用 `node tools/test_update_fallback.js` 验证镜像回退与下载地址映射逻辑（纯本地模拟，不联网）。
+
+**本地测试站（不用真实 OJ 也能测全部功能）**：`tools/test-site/` 是一个只用 Python 标准库写的迷你 HUSTOJ，页面文件名、DOM 结构、验证码图像几何都与真实系统对齐；数据只在内存里，不写磁盘、不联网。
+
+```bash
+python tools/test-site/serve.py     # 启动后打开 http://127.0.0.1:8765/guide.html
+```
+
+- 已装油猴：直接打开页面即可；没装油猴：任意页面加 `?__inject=1` 会把当前仓库里的脚本作为普通脚本注入，例如 `http://127.0.0.1:8765/problemset.php?__inject=1`。
+- 在源代码里写 `// expect: WA`（可选 `AC/TLE/MLE/OLE/RE/CE/PE/WAIT/RATE`）即可指定模拟的评测结果，用来测结果面板、错误表格与得分、编译错误和频率限制提示。
+- 三个对照组页面（`/other/plain.html`、`/other/weak.html`、`/other/source-view.html`）用来验证不会被误判为 OJ。
+- 更新提示界面可用测试站自带的 `http://127.0.0.1:8765/update.json`（版本 99.0.0）验证。
+- 自动化验证：`python tools/test-site/smoke_test.py`（无头 Edge/Chrome，16 项端到端断言，含验证码识别与提交判题流程）。详见 `tools/test-site/README.md`。
 
 > 更新源地址以及 `update.json` 里的 `download` 下载地址只接受 `https://`（本机调试可用 `http://localhost` 或 `http://127.0.0.1`）；其他协议或格式不正确的地址会被直接忽略，不会发起请求或打开链接。
 

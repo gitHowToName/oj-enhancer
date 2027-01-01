@@ -1,6 +1,6 @@
 {
-  "version": "5.13",
-  "date": "2026-12-31",
-  "notes": "修复自动更新在无法直连 raw.githubusercontent.com 的网络下报「Failed to fetch」的问题：默认更新源仍为官方 GitHub 仓库，按序回退到 GitHub 官方 API 与同仓库 jsDelivr 镜像，下载地址自动映射到可用通道；并修正控制台自定义更新源示例。",
+  "version": "5.14",
+  "date": "2027-01-01",
+  "notes": "修复 Windows 安装器在项目路径含括号、& 等特殊字符（例如重复下载生成的 “oj-enhancer (1)” 目录）时无法运行的问题；新增本地测试站 tools/test-site（迷你 HUSTOJ，可离线验证全部功能与误判防护），并附带无头浏览器冒烟测试。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }
