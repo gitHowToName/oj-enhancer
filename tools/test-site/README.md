@@ -79,7 +79,7 @@ python tools/test-site/serve.py
 | `/submit.php`（`?ajax`） | 接收提交：成功返回纯数字编号；验证码错返回文字；频繁返回 `0` |
 | `/status-ajax.php?solution_id=N` | 轮询结果，返回 `result,memory,time` |
 | `/status.php` | 状态页；`?pending=1` 临时加一行「运行并评判」（约 8 秒后变「正确」，用于验证自动刷新自动停止） |
-| `/reinfo.php?sid=N`、`/ceinfo.php?sid=N` | 运行错误 / 编译错误详情页（`#errtxt` 内是竖线文本，供美化逻辑解析） |
+| `/reinfo.php?sid=N`、`/ceinfo.php?sid=N` | 运行错误 / 编译错误详情页（`#errtxt` 内是竖线文本，供美化逻辑解析）。`ceinfo` 固定展示编译错误；`reinfo` 按 `#N` 对应提交的实际错误类型展示表格，若不是运行类错误则回退为 `WA` 演示；页面类型与提交不符时 meta 行会标注「演示」，不会出现 `expect` 与正文矛盾 |
 | `/loginpage.php`、`/login.php` | 登录页（任意用户名可登录） |
 | `/ranklist.php`、`/contest.php` | 排名、比赛列表 |
 | `/csrf.php` | CSRF token 文本 |

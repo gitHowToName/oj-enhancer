@@ -350,29 +350,50 @@ def ce_error_text():
     ])
 
 
-def error_text_for(sub, kind):
-    if kind == "ceinfo":
-        return ce_error_text()
-    expect = sub["expect"] if sub else "WA"
-    if expect == "CE":
-        return ce_error_text()
-    return run_error_text(expect)
+_ERROR_TABLE_EXPECTS = ("WA", "RE", "TLE", "MLE", "OLE", "PE")
+_ERROR_EXPECT_RESULT = {"WA": 6, "RE": 10, "TLE": 7, "MLE": 8, "OLE": 9, "PE": 5, "CE": 11}
 
 
 def error_page(kind, sid, sub):
-    text = error_text_for(sub, kind)
+    """错误详情页（reinfo.php / ceinfo.php）。
+
+    ceinfo 固定展示编译错误、reinfo 固定展示运行错误表格（页面类型决定内容）。
+    如果 URL 里的 sid 对应的提交正好属于该页面对应的错误类型，就按它的 expect 展示；
+    否则回退到 WA / CE 演示并标注「演示」，避免出现
+    「标题写编译错误、meta 却写 expect=WA、正文又是编译报错」这种自相矛盾的页面。
+    """
+    sub_expect = (sub or {}).get("expect", "").upper() if sub else ""
+    demo = False
+    if kind == "ceinfo":
+        title = "编译错误详情"
+        expect = "CE"
+        text = ce_error_text()
+        if sub_expect != "CE":
+            demo = True
+    else:
+        title = "运行结果详情"
+        if sub_expect in _ERROR_TABLE_EXPECTS:
+            expect = sub_expect
+        else:
+            expect = "WA"
+            demo = True
+        text = run_error_text(expect)
+    result = _ERROR_EXPECT_RESULT[expect]
     content = "<br>".join(esc(line) for line in text.splitlines())
-    title = "编译错误详情" if kind == "ceinfo" else "运行结果详情"
-    expect = sub["expect"] if sub else "WA"
-    result = sub["result"] if sub else (11 if kind == "ceinfo" else 6)
+    meta = "模拟提交结果：%s（expect=%s%s）" % (_result_label(result), expect, "，演示" if demo else "")
+    if kind == "ceinfo":
+        note = ("本页可验证「编译错误详情美化」：#errtxt 里的编译报错文本会被脚本逐行渲染"
+                "（保留原有换行与缩进），末尾的得分单独高亮成徽章。")
+    else:
+        note = ("本页可验证「报错表格美化」：#errtxt 里的竖线文本会被脚本渲染成对齐表格，"
+                "Expected/Yours 对比与得分单独高亮。")
     body = (
         "<h2>%s #%s</h2>\n"
-        "<div class=\"meta\">模拟提交结果：%s（expect=%s）</div>\n"
+        "<div class=\"meta\">%s</div>\n"
         "<div id=\"errtxt\">%s</div>\n"
         "<p><a href=\"status.php\">返回状态页</a> · <a href=\"submitpage.php\">再做一题</a></p>\n"
-        "<div class=\"note\">本页可验证「报错表格美化」：#errtxt 里的竖线文本会被脚本渲染成对齐表格，"
-        "Expected/Yours 对比与得分单独高亮。</div>"
-    ) % (title, esc(sid), esc(_result_label(result)), esc(expect), content)
+        "<div class=\"note\">%s</div>"
+    ) % (title, esc(sid), meta, content, note)
     return layout(title, body)
 
 
@@ -459,7 +480,7 @@ def guide_page(base_url):
         "<tr><td>草稿 / 模板 / 字体 / 增强编辑区</td><td><a href=\"submitpage.php?cid=1&pid=0\">submitpage.php</a></td><td>改代码等 1 秒或 Ctrl+S 保存；刷新后底部出现恢复条；右侧「⚡ 增强」标签或 Ctrl+Shift+E 打开增强编辑区；A-/A+、模板下拉可用。</td></tr>\n"
         "<tr><td>提交修复 / 页内判题结果</td><td><a href=\"submitpage.php?cid=1&pid=0\">submitpage.php</a></td><td>点「提交」不跳页，表单下方出现「判题结果 #N」面板，约 4 秒后显示徽章与内存/时间；AC 绿色，WA 等红色/橙色。</td></tr>\n"
         "<tr><td>报错详情表格 / 得分</td><td>在提交页把代码改成 <code>// expect: WA</code> 或 <code>// expect: RE</code> 再提交</td><td>面板里自动展开对齐表格（测试点 / 结果 / 时间 / 内存）、Expected/Yours 对比、得分：66。</td></tr>\n"
-        "<tr><td>编译错误详情</td><td>代码改成 <code>// expect: CE</code> 提交，或打开 <a href=\"ceinfo.php?sid=1\">ceinfo.php?sid=1</a></td><td>面板展开编译错误文本；单独打开 ceinfo.php / <a href=\"reinfo.php?sid=1\">reinfo.php?sid=1</a> 时页面原文被美化成表格。</td></tr>\n"
+        "<tr><td>编译错误详情</td><td>代码改成 <code>// expect: CE</code> 提交，或直接打开 <a href=\"ceinfo.php?sid=1\">ceinfo.php?sid=1</a> / <a href=\"reinfo.php?sid=1\">reinfo.php?sid=1</a></td><td>面板展开编译错误文本；单独打开时页面原文被美化。ceinfo 固定展示编译错误，reinfo 按该编号提交的实际错误类型展示表格；若该提交不是这类错误，则回退为 meta 里标注了「演示」的标准示例。</td></tr>\n"
         "<tr><td>频率限制 / 验证码错误提示</td><td>代码写 <code>// expect: RATE</code> 提交；或关闭「验证码校验」后故意改错验证码</td><td>分别提示「提交过于频繁」/「提交失败：验证码错误或已失效」。</td></tr>\n"
         "<tr><td>状态页自动刷新</td><td><a href=\"status.php?pending=1\">status.php?pending=1</a></td><td>点右下角「🔄 自动刷新：关」变开；页面每 3 秒刷新；约 8 秒后全部完成，自动停止并提示。</td></tr>\n"
         "<tr><td>防误关闭</td><td>提交页改代码后不保存直接关标签页</td><td>浏览器弹出「离开此网站？」确认（代码为空或已提交时不拦）。</td></tr>\n"

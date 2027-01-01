@@ -234,7 +234,7 @@ class Handler(BaseHTTPRequestHandler):
             self._html(200, pages.status_page(STATE.list_recent(), demo_running, demo_req), query)
         elif path in ("/reinfo.php", "/ceinfo.php"):
             sid = self._first(query, "sid", "1")
-            sub = STATE.get(sid) if sid.isdigit() else None
+            sub = STATE.get(int(sid)) if sid.isdigit() else None
             kind = "ceinfo" if path == "/ceinfo.php" else "reinfo"
             self._html(200, pages.error_page(kind, sid, sub), query)
         elif path == "/loginpage.php":
