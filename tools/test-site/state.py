@@ -31,6 +31,7 @@ LANGUAGES = {"0": "C", "1": "C++", "2": "Python3"}
 EXPECT_RE = re.compile(r"//\s*expect\s*:\s*([A-Za-z]+)")
 PENDING_POLLS = 2      # 前 2 次轮询返回「编译中」，第 3 次给出最终结果
 DEMO_PENDING_SECONDS = 8
+DEMO_RESET_GAP = 6     # 演示行结束后至少空闲这么久，再访问 ?pending=1 才重新开始 8 秒倒计时
 
 
 class State(object):
@@ -120,11 +121,17 @@ class State(object):
 
     # ---- 状态页「模拟评测中」演示行 ----
     def demo_pending(self):
-        """?pending=1 时使用：前 8 秒返回进行中，之后变已完成，便于验证自动刷新的开启与自动停止。"""
+        """?pending=1 时使用：前 8 秒返回进行中，之后变已完成，便于验证自动刷新的开启与自动停止。
+
+        注意不能「过期就重新计时」——自动刷新每 3 秒重载一次，会在过期那一刻再次触发并
+        重新开启 8 秒窗口，页面就永远不会变成「正确」。这里结束后留出 DEMO_RESET_GAP 的
+        空闲期，期内返回已完成；空闲期过后再次访问才开启新一轮演示。
+        """
         now = time.time()
         with self.lock:
-            if now > self.pending_until:
+            if self.pending_until <= 0 or now - self.pending_until >= DEMO_RESET_GAP:
                 self.pending_until = now + DEMO_PENDING_SECONDS
+                return True
             return now < self.pending_until
 
 

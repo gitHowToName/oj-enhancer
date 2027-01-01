@@ -1,6 +1,6 @@
 {
-  "version": "5.14",
+  "version": "5.15",
   "date": "2027-01-01",
-  "notes": "修复 Windows 安装器在项目路径含括号、& 等特殊字符（例如重复下载生成的 “oj-enhancer (1)” 目录）时无法运行的问题；新增本地测试站 tools/test-site（迷你 HUSTOJ，可离线验证全部功能与误判防护），Windows 下双击 start-test-site.bat 即可一键启动（自动找 Python、自动开浏览器、端口被占用自动顺延），并附带无头浏览器冒烟测试。",
+  "notes": "修复错误详情美化：一段文本含多个表格时（测试点表 + Expected/Yours 对比表）会把对比表表头并进上一张表，导致对比数据露成 “3|4” 原始文本；同时保留编译报错文本的缩进。修复题目页「快速提交」点击后按钮消失（新标签打开或被拦截时不再丢失按钮）。测试站新增品牌图标与 favicon、提交页可一键切换 8 位字母困难验证码、状态页演示行 8 秒后正确结束。",
   "download": "https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/oj-enhancer.user.js"
 }

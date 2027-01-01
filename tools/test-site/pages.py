@@ -90,10 +90,12 @@ def layout(title, body, active="", extra_script=""):
         "<meta charset=\"utf-8\">\n"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         "<title>" + esc(title) + " - OJ 测试站</title>\n"
+        "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\">\n"
         "<link rel=\"stylesheet\" href=\"/template/bs3/css/style.css\">\n"
         "</head>\n<body>\n"
         "<div class=\"ui menu\" id=\"menu\">"
-        "<a class=\"item brand\" href=\"problemset.php\">OJ 测试站</a>"
+        "<a class=\"item brand\" href=\"problemset.php\">"
+        "<img class=\"brand-icon\" src=\"/favicon.svg\" alt=\"\" width=\"24\" height=\"24\">OJ 测试站</a>"
         + nav +
         "<div class=\"right menu\"><a class=\"item\" href=\"loginpage.php\">登录</a></div>"
         "</div>\n"
@@ -165,9 +167,14 @@ def problem_page(pid):
 # ==================== 提交页 ====================
 _SUBMIT_JS = """
 <script>
+var VCODE_MODE = "__VCODE_MODE__";
+var SUBMIT_PID = "__SUBMIT_PID__";
 function refreshVcode() {
   var img = document.getElementById('vcode');
-  if (img) img.src = 'vcode.php?t=' + Date.now();
+  if (!img) return;
+  var url = 'vcode.php?t=' + Date.now();
+  if (VCODE_MODE === 'alpha') url += '&mode=alpha';
+  img.src = url;
 }
 function do_submit() {
   var form = document.getElementById('frmSolution');
@@ -200,14 +207,22 @@ function toggleVcodeCheck() {
 """
 
 
-def submit_page(pid, vcode_check, notice="", vcode_code=""):
+def submit_page(pid, vcode_check, notice="", vcode_code="", vcode_mode="digits"):
     p = _find_problem(pid)
     vcode_state = "开启（提交时会校验验证码）" if vcode_check else "关闭（提交时不校验验证码）"
     notice_html = ("<div class=\"notice\">%s</div>\n" % esc(notice)) if notice else ""
-    # vcode_code 由服务端渲染时生成（纯数字），让图片地址带上当前答案：
+    # vcode_code 由服务端渲染时生成，让图片地址带上当前答案：
     # 这样自动化探针可以直接知道正确验证码，不必和异步的 OCR 抢时间。
     # 普通手动测试不受影响，OCR 依然是从图片像素里识别。
-    vcode_src = "vcode.php?code=" + vcode_code if vcode_code else "vcode.php"
+    is_alpha = (vcode_mode == "alpha")
+    vcode_w, vcode_h = (120, 24) if is_alpha else (60, 24)
+    if vcode_code:
+        vcode_src = "vcode.php?code=%s%s" % (vcode_code, "&mode=alpha" if is_alpha else "")
+    else:
+        vcode_src = "vcode.php" + ("?mode=alpha" if is_alpha else "")
+    mode_href = "submitpage.php?pid=%d&vcode=%s" % (p["pid"], "digits" if is_alpha else "alpha")
+    mode_text = "切回普通模式（4 位数字）" if is_alpha else "切换困难模式（8 位字母）"
+    mode_label = "困难模式（8 位字母）" if is_alpha else "普通模式（4 位数字）"
     body = (
         "<h2>提交代码 — %s. %s</h2>\n" % (p["id"], esc(p["title"])) +
         notice_html +
@@ -229,7 +244,7 @@ def submit_page(pid, vcode_check, notice="", vcode_code=""):
         "  <div class=\"field vcode-row\">\n"
         "    <label for=\"vcode-input\">验证码</label>\n"
         "    <input id=\"vcode-input\" name=\"vcode\" type=\"text\" size=\"8\" autocomplete=\"off\">\n"
-        "    <img id=\"vcode\" src=\"" + vcode_src + "\" width=\"60\" height=\"24\" alt=\"验证码\" title=\"点击刷新\" onclick=\"refreshVcode()\">\n"
+        "    <img id=\"vcode\" src=\"" + vcode_src + "\" width=\"" + str(vcode_w) + "\" height=\"" + str(vcode_h) + "\" alt=\"验证码\" title=\"点击刷新\" onclick=\"refreshVcode()\">\n"
         "    <a href=\"#\" class=\"link-btn\" onclick=\"refreshVcode(); return false;\">换一张</a>\n"
         "  </div>\n"
         "  <div class=\"field\">\n"
@@ -244,13 +259,18 @@ def submit_page(pid, vcode_check, notice="", vcode_code=""):
         "<span id=\"peek-result\"></span></li>\n"
         "    <li>验证码校验：<button type=\"button\" class=\"mini\" onclick=\"toggleVcodeCheck()\">切换开关</button> "
         "<span id=\"vcode-check-state\">" + vcode_state + "</span></li>\n"
+        "    <li>验证码难度：<span id=\"vcode-mode-state\">" + mode_label + "</span> "
+        "<a class=\"link-btn\" href=\"" + mode_href + "\">" + mode_text + "</a> "
+        "（困难模式为 120×24、8 位大小写字母，用于测试字母模板识别）</li>\n"
         "    <li>草稿恢复：改几行代码后等 1 秒自动保存，再刷新页面，应出现底部「发现 … 的草稿，是否恢复？」提示条。</li>\n"
         "    <li>增强编辑区：页面右边缘的「⚡ 增强」标签或 <code>Ctrl+Shift+E</code>；字体 A-/A+、模板、安全提交都在里面。</li>\n"
         "    <li>请先核对自动填入的验证码与「查看当前答案」一致，再点「提交」；结果面板出现在表单下方。</li>\n"
         "  </ul>\n"
         "</div>"
     ) % (p["pid"], esc(DEFAULT_SOURCE))
-    return layout("提交代码", body, active="submit", extra_script=_SUBMIT_JS)
+    submit_js = (_SUBMIT_JS.replace("__VCODE_MODE__", vcode_mode)
+                 .replace("__SUBMIT_PID__", str(p["pid"])))
+    return layout("提交代码", body, active="submit", extra_script=submit_js)
 
 
 # ==================== 状态页 ====================
@@ -473,13 +493,14 @@ def guide_page(base_url):
         "<table class=\"ui table\">\n"
         "<thead><tr><th>功能</th><th>去哪里测</th><th>预期现象</th></tr></thead>\n"
         "<tbody>\n"
+        "<tr><td>顶部 Logo / 图标</td><td>任意页面（浏览器标签页图标为 <code>/favicon.svg</code>）</td><td>左上角烧瓶图标 + 「OJ 测试站」；标签页显示同款图标（烧瓶代表「实验 / 测试」，绿色对勾表示通过）。</td></tr>\n"
         "<tr><td>页面识别 / 顶栏徽章 / 介绍弹窗</td><td><a href=\"problemset.php\">problemset.php</a></td><td>右上角盾牌 Logo + 「通用测试版」印章 + 版本号；首次自动弹出介绍；点 Logo 可再看；Esc 可关。</td></tr>\n"
         "<tr><td>题单搜索</td><td><a href=\"problemset.php\">problemset.php</a></td><td>表格上方出现搜索框，输入「迷宫」只剩 1 行；清除按钮恢复；Ctrl+F 聚焦搜索框。</td></tr>\n"
         "<tr><td>快速提交 / 上下题</td><td><a href=\"problem.php?cid=1&pid=2\">problem.php?cid=1&amp;pid=2</a></td><td>右下角悬浮「🚀 快速提交」；提交按钮组里多出「◀ 上一题 / 下一题 ▶」。</td></tr>\n"
-        "<tr><td>验证码自动识别</td><td><a href=\"submitpage.php?cid=1&pid=0\">submitpage.php</a></td><td>验证码图 60×24，输入框自动填入 4 位数字；点「查看当前答案」核对；点图或「换一张」后重新识别。</td></tr>\n"
+        "<tr><td>验证码自动识别</td><td><a href=\"submitpage.php?cid=1&pid=0\">submitpage.php</a></td><td>验证码图 60×24，输入框自动填入 4 位数字；点「查看当前答案」核对；点图或「换一张」后重新识别。测试站底部「验证码难度」可切换 <a href=\"submitpage.php?cid=1&pid=0&amp;vcode=alpha\">困难模式（120×24、8 位字母）</a>。</td></tr>\n"
         "<tr><td>草稿 / 模板 / 字体 / 增强编辑区</td><td><a href=\"submitpage.php?cid=1&pid=0\">submitpage.php</a></td><td>改代码等 1 秒或 Ctrl+S 保存；刷新后底部出现恢复条；右侧「⚡ 增强」标签或 Ctrl+Shift+E 打开增强编辑区；A-/A+、模板下拉可用。</td></tr>\n"
         "<tr><td>提交修复 / 页内判题结果</td><td><a href=\"submitpage.php?cid=1&pid=0\">submitpage.php</a></td><td>点「提交」不跳页，表单下方出现「判题结果 #N」面板，约 4 秒后显示徽章与内存/时间；AC 绿色，WA 等红色/橙色。</td></tr>\n"
-        "<tr><td>报错详情表格 / 得分</td><td>在提交页把代码改成 <code>// expect: WA</code> 或 <code>// expect: RE</code> 再提交</td><td>面板里自动展开对齐表格（测试点 / 结果 / 时间 / 内存）、Expected/Yours 对比、得分：66。</td></tr>\n"
+        "<tr><td>报错详情表格 / 得分</td><td>在提交页把代码改成 <code>// expect: WA</code> 或 <code>// expect: RE</code> 再提交</td><td>面板里自动展开对齐表格（测试点 / 结果 / 时间 / 内存）、Expected/Yours 独立对比小表、得分：66。</td></tr>\n"
         "<tr><td>编译错误详情</td><td>代码改成 <code>// expect: CE</code> 提交，或直接打开 <a href=\"ceinfo.php?sid=1\">ceinfo.php?sid=1</a> / <a href=\"reinfo.php?sid=1\">reinfo.php?sid=1</a></td><td>面板展开编译错误文本；单独打开时页面原文被美化。ceinfo 固定展示编译错误，reinfo 按该编号提交的实际错误类型展示表格；若该提交不是这类错误，则回退为 meta 里标注了「演示」的标准示例。</td></tr>\n"
         "<tr><td>频率限制 / 验证码错误提示</td><td>代码写 <code>// expect: RATE</code> 提交；或关闭「验证码校验」后故意改错验证码</td><td>分别提示「提交过于频繁」/「提交失败：验证码错误或已失效」。</td></tr>\n"
         "<tr><td>状态页自动刷新</td><td><a href=\"status.php?pending=1\">status.php?pending=1</a></td><td>点右下角「🔄 自动刷新：关」变开；页面每 3 秒刷新；约 8 秒后全部完成，自动停止并提示。</td></tr>\n"

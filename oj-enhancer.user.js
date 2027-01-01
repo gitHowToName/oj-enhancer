@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.14
+// @version      5.15
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -18,7 +18,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.14';
+    const SCRIPT_VERSION = '5.15';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
@@ -228,17 +228,18 @@
     // ==================== 错误信息表格美化 ====================
     // OJ 把 markdown 表格原文塞进 <pre>，导致错位。这里解析成真正的 HTML 表格。
     const ERROR_CSS = `
-.ojerr{font-family:var(--font-sans);color:var(--foreground);}
+.ojerr{font-family:var(--font-sans,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--foreground,#1f2937);}
 .ojerr h4{margin:10px 0 6px;font-size:14px;font-weight:600;}
 .ojerr table{border-collapse:collapse;width:auto;max-width:100%;margin:6px 0 12px;font-size:12px;}
-.ojerr th,.ojerr td{border:1px solid var(--border);padding:5px 12px;text-align:center;white-space:nowrap;background:var(--card);color:var(--card-foreground);}
-.ojerr th{background:var(--secondary);color:var(--secondary-foreground);font-weight:600;}
+.ojerr th,.ojerr td{border:1px solid var(--border,#d9dee5);padding:5px 12px;text-align:center;white-space:nowrap;background:var(--card,#fff);color:var(--card-foreground,#1f2937);}
+.ojerr th{background:var(--secondary,#eef2f7);color:var(--secondary-foreground,#334155);font-weight:600;}
 .ojerr td.l{text-align:left;}
 .ojerr .ac{color:#21ba45;font-weight:600;}
 .ojerr .bad{color:#db2828;font-weight:600;}
 .ojerr .warn{color:#f2711c;font-weight:600;}
-.ojerr .score{display:inline-block;margin:8px 0;padding:4px 14px;border-radius:4px;background:var(--secondary);font-weight:600;}
-.ojerr .diffbox{border:1px solid var(--border);border-radius:4px;padding:8px 12px;margin:6px 0;font-family:var(--font-mono);font-size:13px;line-height:1.7;}
+.ojerr .score{display:inline-block;margin:8px 0;padding:4px 14px;border-radius:4px;background:var(--secondary,#eef2f7);font-weight:600;}
+.ojerr .raw{white-space:pre-wrap;word-break:break-word;}
+.ojerr .diffbox{border:1px solid var(--border,#d9dee5);border-radius:4px;padding:8px 12px;margin:6px 0;font-family:var(--font-mono,Consolas,Menlo,monospace);font-size:13px;line-height:1.7;}
 .ojerr .diffbox .exp{color:#21ba45;}
 .ojerr .diffbox .yours{color:#db2828;}
 /* 判题状态展示 */
@@ -250,8 +251,8 @@
 .ojv .badge.other{background:#8b7cf6;}
 .ojv .badge.pending{background:#a0a8b5;}
 .ojv .badge .dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.85);}
-.ojv .meta{font-size:12px;color:var(--muted-foreground);}
-.ojv .meta b{color:var(--foreground);font-weight:600;}
+.ojv .meta{font-size:12px;color:var(--muted-foreground,#6b7280);}
+.ojv .meta b{color:var(--foreground,#1f2937);font-weight:600;}
 .ojv .score{font-size:14px;font-weight:600;color:#f2711c;padding:3px 10px;border:1px solid #f2711c;border-radius:6px;}
 .ojv .score.full{color:#21ba45;border-color:#21ba45;}
 `;
@@ -335,7 +336,10 @@
                 html += '</tr></thead><tbody>';
                 i += 2;
                 // 数据行：含 | 且非空、非分隔行；遇到不含 | 的文本行则结束本表
-                while (i < lines.length && lines[i].includes('|') && lines[i].trim() && !isSepLine(lines[i])) {
+                // 数据行后紧跟分隔行时，当前行其实是下一张表的表头（如测试点表后的 Expected|Yours 对比表），
+                // 必须在此结束本表，否则对比表表头会被当成上一张表的数据行
+                while (i < lines.length && lines[i].includes('|') && lines[i].trim() && !isSepLine(lines[i])
+                       && !isSepLine(lines[i + 1] || '')) {
                     const cells = parseRow(lines[i]);
                     html += '<tr>';
                     header.forEach((h, idx) => {
@@ -363,7 +367,7 @@
 
             // 普通文本行（忽略空行和分隔线）
             if (line.trim() && !isSepLine(line)) {
-                html += `<div>${escapeHtml(line)}</div>`;
+                html += `<div class="raw">${escapeHtml(line)}</div>`;
             }
             i++;
         }
@@ -1290,7 +1294,8 @@
                 const btn = makeButton('🚀 快速提交',
                     'position:fixed;bottom:30px;right:30px;z-index:10000;padding:12px 20px;background:#2185d0;color:#fff;border:none;border-radius:8px;font-size:16px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:transform .2s;',
                     () => {
-                        btn.style.display = 'none';
+                        // 不要在这里隐藏按钮：若走新标签打开或被浏览器拦截，按钮会永久消失；
+                        // 只有出现了页内 #submitPage（原版 transform() 注入的提交表单）才由下面的观察器隐藏
                         const t = document.querySelector('a[onclick="transform()"]');
                         if (t) t.click();
                         else if (cid && !isNaN(pid)) window.open(`submitpage.php?cid=${cid}&pid=${pid}&langmask=16777214`, '_blank', 'noopener');

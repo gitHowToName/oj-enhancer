@@ -120,12 +120,13 @@ localStorage.setItem('ojEnh_updateUrl', JSON.stringify('https://raw.githubuserco
 
 - **Windows 一键启动**：双击 `tools/test-site/start-test-site.bat`，自动找 Python、自动开浏览器（端口 8765 被占用会自动顺延到下一个可用端口并提示实际地址）；保持窗口打开，`Ctrl+C` 或关窗口即停止。
 - 其他系统 / 手动启动：在项目根目录执行 `python tools/test-site/serve.py`，然后打开 `http://127.0.0.1:8765/guide.html`。
+- 测试站自带烧瓶图标（`tools/test-site/icon.svg`）与 favicon；提交页底部可在普通（4 位数字）与困难（8 位字母）验证码之间一键切换，方便测试字母模板识别。
 
 - 已装油猴：直接打开页面即可；没装油猴：任意页面加 `?__inject=1` 会把当前仓库里的脚本作为普通脚本注入，例如 `http://127.0.0.1:8765/problemset.php?__inject=1`。
 - 在源代码里写 `// expect: WA`（可选 `AC/TLE/MLE/OLE/RE/CE/PE/WAIT/RATE`）即可指定模拟的评测结果，用来测结果面板、错误表格与得分、编译错误和频率限制提示。
 - 三个对照组页面（`/other/plain.html`、`/other/weak.html`、`/other/source-view.html`）用来验证不会被误判为 OJ。
 - 更新提示界面可用测试站自带的 `http://127.0.0.1:8765/update.json`（版本 99.0.0）验证。
-- 自动化验证：`python tools/test-site/smoke_test.py`（无头 Edge/Chrome，16 项端到端断言，含验证码识别与提交判题流程）。详见 `tools/test-site/README.md`。
+- 自动化验证：`python tools/test-site/smoke_test.py`（无头 Edge/Chrome，18 项端到端断言，含验证码识别、提交判题与错误表格美化流程）。详见 `tools/test-site/README.md`。
 
 > 更新源地址以及 `update.json` 里的 `download` 下载地址只接受 `https://`（本机调试可用 `http://localhost` 或 `http://127.0.0.1`）；其他协议或格式不正确的地址会被直接忽略，不会发起请求或打开链接。
 

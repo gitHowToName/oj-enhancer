@@ -39,6 +39,7 @@ import vcode            # noqa: E402
 REPO_DIR = os.path.normpath(os.path.join(HERE, "..", ".."))
 USERSCRIPT_PATH = os.path.join(REPO_DIR, "oj-enhancer.user.js")
 STYLE_PATH = os.path.join(HERE, "style.css")
+ICON_PATH = os.path.join(HERE, "icon.svg")
 
 STATE = appstate.State()
 
@@ -208,14 +209,18 @@ class Handler(BaseHTTPRequestHandler):
                 notice = "上次提交的验证码不正确，请重新输入。"
             # 打开提交页时就确定本次验证码，并把答案放进图片地址（?code=xxxx），
             # 让自动化探针能拿到正确验证码，不依赖异步 OCR 的完成时机。
-            page_code = vcode.new_code("digits")
-            STATE.set_vcode(page_code, "digits")
+            # vcode=alpha 时切到 8 位字母困难模式（120x24），用于测试字母模板识别。
+            page_mode = "alpha" if self._first(query, "vcode") == "alpha" else "digits"
+            page_code = vcode.new_code(page_mode)
+            STATE.set_vcode(page_code, page_mode)
             self._html(200, pages.submit_page(self._int(query, "pid", 0), STATE.vcode_check,
-                                              notice, page_code), query)
+                                              notice, page_code, page_mode), query)
         elif path == "/vcode.php":
             mode = "alpha" if self._first(query, "mode") == "alpha" else "digits"
             asked = self._first(query, "code")
             if mode == "digits" and len(asked) == 4 and asked.isdigit():
+                code = asked
+            elif mode == "alpha" and len(asked) == 8 and asked.isalpha():
                 code = asked
             else:
                 code = vcode.new_code(mode)
@@ -257,6 +262,8 @@ class Handler(BaseHTTPRequestHandler):
             self._html(200, pages.other_source_view_page(), query)
         elif path == "/template/bs3/css/style.css":
             self._send(200, read_file(STYLE_PATH), "text/css; charset=utf-8")
+        elif path in ("/favicon.svg", "/icon.svg"):
+            self._send(200, read_file(ICON_PATH), "image/svg+xml; charset=utf-8")
         elif path == "/oj-enhancer.user.js":
             self._send(200, read_file(USERSCRIPT_PATH), "text/javascript; charset=utf-8")
         elif path == "/update.json":

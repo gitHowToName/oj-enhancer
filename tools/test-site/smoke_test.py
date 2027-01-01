@@ -148,6 +148,13 @@ def main():
         # ---- 错误详情页美化 ----
         dom = dump_dom(browser, base + "/reinfo.php?sid=1&__inject=1", profile, 4000)
         check('class="ojerr"' in dom and "得分" in dom, "reinfo: 错误信息已美化成表格")
+        check('class="diff"' in dom and "Expected" in dom and "Yours" in dom,
+              "reinfo: Expected/Yours 对比表单独成表（不再并进测试点表）")
+
+        # ---- 编译错误详情页：逐行美化且保留缩进 ----
+        dom = dump_dom(browser, base + "/ceinfo.php?sid=1&__inject=1", profile, 4000)
+        check('class="ojerr"' in dom and 'class="raw"' in dom and "was not declared" in dom,
+              "ceinfo: 编译错误逐行渲染并保留缩进样式")
 
         # ---- 登录页（普通页面也应识别）----
         dom = dump_dom(browser, base + "/loginpage.php?__inject=1", profile, 4000)
