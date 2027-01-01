@@ -32,6 +32,7 @@ const consts = new Function(constBlock + '\nreturn { OFFICIAL_REPO, UPDATE_MANIF
 
 const ctxCode = [
   extract('isSafeUpdateUrl'),
+  extract('isOfficialUpdateSource'),
   extract('mirrorDownloadUrl'),
   extract('resolveDownloadUrl'),
   extract('decodeBase64Utf8'),
@@ -46,7 +47,7 @@ const lsStub = { get: (k, d) => d };
 function makeApi(fetchImpl) {
   return new Function(
     'LS', 'location', 'UPDATE_MANIFEST_URL', 'UPDATE_SOURCE_TIMEOUT_MS', 'fetch', 'AbortController', 'setTimeout', 'clearTimeout', 'atob', 'TextDecoder',
-    ctxCode + '\nreturn { isSafeUpdateUrl, mirrorDownloadUrl, resolveDownloadUrl, decodeBase64Utf8, normalizeManifest, fetchManifestOnce, fetchManifestWithFallback };'
+    ctxCode + '\nreturn { isSafeUpdateUrl, isOfficialUpdateSource, mirrorDownloadUrl, resolveDownloadUrl, decodeBase64Utf8, normalizeManifest, fetchManifestOnce, fetchManifestWithFallback };'
   )(lsStub, loc, consts.UPDATE_MANIFEST_URL, 6000, fetchImpl, AbortController, setTimeout, clearTimeout, atob, TextDecoder);
 }
 
@@ -96,6 +97,22 @@ ok(api.normalizeManifest(consts.UPDATE_MANIFEST_URL, manifestObj).version === '9
 let bad = false;
 try { api.normalizeManifest(apiManifest, { message: 'API rate limit exceeded' }); } catch (e) { bad = true; }
 ok(bad, 'api error shape rejected');
+
+// 3.5) 官方来源识别（非官方源需二次确认）与排除域名补充
+ok(api.isOfficialUpdateSource(consts.UPDATE_MANIFEST_URL), 'official raw source recognized');
+ok(api.isOfficialUpdateSource(apiManifest), 'official api source recognized');
+for (const mu of consts.OFFICIAL_MIRRORS) ok(api.isOfficialUpdateSource(mu), 'official mirror recognized: ' + mu);
+ok(!api.isOfficialUpdateSource('https://raw.githubusercontent.com/gitHowToName/other-repo/main/update.json'), 'other repo raw source is NOT official');
+ok(!api.isOfficialUpdateSource('https://evil.example.com/update.json'), 'third-party https source is NOT official');
+ok(!api.isOfficialUpdateSource('http://localhost:8000/update.json'), 'local debug source is NOT official');
+ok(!api.isOfficialUpdateSource('https://raw.githubusercontent.com/gitHowToName/oj-enhancer/main/evil.user.js'), 'other files in official repo are NOT update.json');
+const excludedBlock = src.slice(src.indexOf('const EXCLUDED_HOSTS = ['), src.indexOf('function isExcludedHost()'));
+for (const h of ['gitcode.com', 'github.io', 'gitee.io', 'gitlab.io', 'jsdelivr.net']) {
+  ok(excludedBlock.includes("'" + h + "'"), 'excluded host includes ' + h);
+}
+const ajaxCatch = src.slice(src.indexOf("log('ajax 提交失败"), src.indexOf('function setSubmitLabel'));
+ok(ajaxCatch.includes('oj-submit-fallback') && ajaxCatch.includes('重新整页提交') && ajaxCatch.includes('去状态页查看'),
+   'ajax failure asks user to confirm before whole-form resubmit');
 
 // 4) 回退顺序与行为（mock fetch）
 (async () => {

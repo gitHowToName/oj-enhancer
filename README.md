@@ -110,9 +110,10 @@ OJ-Enhancer/
 
 ```js
 localStorage.setItem('ojEnh_updateUrl', JSON.stringify('https://raw.githubusercontent.com/你的用户名/你的仓库/main/update.json'));
+localStorage.setItem('ojEnh_updateUrlConfirmed', JSON.stringify('https://raw.githubusercontent.com/你的用户名/你的仓库/main/update.json'));
 ```
 
-> 自定义更新源只请求该地址本身（不回退官方镜像）；清空（留空确定）即恢复默认官方源。
+> 自定义更新源只请求该地址本身（不回退官方镜像）；清空（留空确定）即恢复默认官方源。为防同源脚本借本插件弹窗引导安装第三方脚本，非官方更新源会要求二次确认并显示来源主机，且更新卡片中标注非官方来源；控制台临时测试需同时写入上面两个键，或按 `Ctrl+Shift+U` 后走界面确认。
 
 维护者可用 `node tools/test_update_fallback.js` 验证镜像回退与下载地址映射逻辑（纯本地模拟，不联网）。
 

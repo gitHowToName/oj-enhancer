@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         OJ 刷题增强器
-// @version      5.15
+// @version      5.16
 // @description  通用 HUSTOJ 增强：草稿、模板、字体、快捷键、防误关闭、提交修复、页内判题结果、错误信息表格美化、验证码识别、可拖拽编辑器、顶栏Logo、判题彩色徽章、功能介绍、自动更新
 // @author       OJ Enhancer
 // @match        http://*/*
@@ -18,7 +18,7 @@
     // ==================== 站点识别与通用路径 ====================
     // 不绑定任何固定域名：多特征综合判定 HUSTOJ，确认后记住该站点，
     // 以后该站任意页面（主页、排名、登录、榜单等）都会直接启用，避免误伤其它网站。
-    const SCRIPT_VERSION = '5.15';
+    const SCRIPT_VERSION = '5.16';
     const SCRIPT_NAME = 'OJ 刷题增强器';
     const BUILD_LABEL = '通用测试版';
     const REPO_URL = 'https://github.com/gitHowToName/oj-enhancer';
@@ -44,7 +44,8 @@
     const EXCLUDED_HOSTS = [
         'github.com', 'githubusercontent.com', 'gitee.com', 'gitlab.com',
         'bitbucket.org', 'codeberg.org', 'greasyfork.org', 'openuserjs.org',
-        'tampermonkey.net'
+        'tampermonkey.net', 'gitcode.com', 'github.io', 'gitee.io',
+        'gitlab.io', 'jsdelivr.net'
     ];
     function isExcludedHost() {
         const host = (location.hostname || '').toLowerCase();
@@ -949,6 +950,24 @@
         }
     }
 
+    // 判断一个更新源是否属于作者的官方 GitHub 仓库（含官方 raw / API / 同仓库镜像）。
+    // 非官方来源即使通过 https 校验，也必须经用户二次确认后才可使用。
+    function isOfficialUpdateSource(raw) {
+      if (!isSafeUpdateUrl(raw)) return false;
+      try {
+        const u = new URL(String(raw).trim());
+        const host = u.hostname.toLowerCase();
+        const p = u.pathname.replace(/^\/+/, '');
+        if (host === 'raw.githubusercontent.com')
+          return /^gitHowToName\/oj-enhancer\/[^/]+\/update\.json$/i.test(p);
+        if (host === 'api.github.com')
+          return /^repos\/gitHowToName\/oj-enhancer\/contents\/update\.json$/i.test(p);
+        if (/(^|\.)jsdelivr\.net$/i.test(host))
+          return /^gh\/gitHowToName\/oj-enhancer@[^/]+\/update\.json$/i.test(p);
+      } catch (e) {}
+      return false;
+    }
+
     // 清单经非 raw 通道（GitHub API 或 jsDelivr 镜像）取得、但 download 仍是官方
     // raw.githubusercontent.com 地址时，映射到同一可用通道，避免用户点「立即更新」
     // 又跳到不可达的地址。镜像通道用同一镜像域名；API 通道改用 cdn.jsdelivr.net。
@@ -994,7 +1013,7 @@
     }
 
     // 构建「发现新版本」的操作卡片，内联与居中弹窗共用
-    function buildUpdateCard(info, compact) {
+    function buildUpdateCard(info, compact, sourceHost) {
         const latest = String(info.version || '');
         const dl = isSafeUpdateUrl(info.download) ? String(info.download).trim() : resolveDownloadUrl(info);
         if (!dl) return null;   // 下载地址未通过校验，不生成更新卡片
@@ -1011,6 +1030,12 @@
         const hint = document.createElement('div');
         hint.style.cssText = 'margin-top:6px;font-size:12px;opacity:.75;';
         hint.textContent = '安装新版本后需刷新网页才会生效。';
+        let originLine = null;
+        if (sourceHost) {
+            originLine = document.createElement('div');
+            originLine.style.cssText = 'margin-top:6px;font-size:12px;color:#b45309;';
+            originLine.textContent = '更新来源：' + sourceHost + '（非官方源，请确认脚本内容后再安装）';
+        }
 
         const btns = document.createElement('div');
         btns.style.cssText = 'margin-top:' + (compact ? '10px' : '18px') + ';display:flex;gap:10px;justify-content:flex-end;';
@@ -1042,14 +1067,16 @@
             toast('请在油猴中确认安装，然后刷新当前网页生效', '#21ba45');
         });
         btns.appendChild(later); btns.appendChild(now);
-        card.appendChild(title); card.appendChild(desc); card.appendChild(hint); card.appendChild(btns);
+        card.appendChild(title); card.appendChild(desc);
+        if (originLine) card.appendChild(originLine);
+        card.appendChild(hint); card.appendChild(btns);
         return card;
     }
 
     // 介绍弹窗未打开时使用：与介绍弹窗同款居中弹窗（层级最高，不会被遮挡）
-    function showUpdateModal(info) {
+    function showUpdateModal(info, sourceHost) {
         if (document.getElementById('oj-update-dialog')) return;
-        const updateCard = buildUpdateCard(info, false);
+        const updateCard = buildUpdateCard(info, false, sourceHost);
         if (!updateCard) return;
         const overlay = document.createElement('div');
         overlay.id = 'oj-update-dialog';
@@ -1143,6 +1170,7 @@
             else toast(text, '#db2828');
         };
         let sources = DEFAULT_UPDATE_SOURCES.slice();
+        let sourceHost = '';
         const raw = LS.get('updateUrl', '');
         if (typeof raw === 'string' && raw.trim()) {
             const custom = raw.trim();
@@ -1150,7 +1178,35 @@
             // 自定义更新源只允许 https（本机调试可用 http://localhost）：即使 ojEnh_updateUrl 被改写，
             // 也不会向任意 http / 内网地址发起请求；自定义源只请求该地址，不再回退官方镜像
             if (!isSafeUpdateUrl(custom)) { fail('更新源地址不安全，仅支持 https:// 地址'); return; }
-            sources = [custom];
+            if (!isOfficialUpdateSource(custom)) {
+                // 非官方源必须经「设置更新源」二次确认：防止同源脚本/控制台仅改写
+                // ojEnh_updateUrl，就借本脚本的品牌弹窗引导用户安装第三方 .user.js。
+                if (LS.get('updateUrlConfirmed', '') !== custom) {
+                    if (!manual) { log('忽略未经确认的非官方更新源', custom); return; }
+                    let host = '';
+                    try { host = new URL(custom).hostname; } catch (e) {}
+                    const accept = window.confirm(
+                        '检测到非官方更新源：\n来源主机：' + host + '\n完整地址：' + custom
+                        + '\n\n该地址不属于作者的官方 GitHub 仓库，清单与脚本下载地址将由该来源控制。\n'
+                        + '确定仍要使用它检查更新吗？\n（选「取消」将恢复默认官方更新源）'
+                    );
+                    if (!accept) {
+                        try { localStorage.removeItem('ojEnh_updateUrl'); } catch (e) {}
+                        try { localStorage.removeItem('ojEnh_updateUrlConfirmed'); } catch (e) {}
+                        toast('已恢复默认官方更新源', '#2185d0');
+                        hint = '请检查网络能否访问官方 GitHub 仓库或其镜像，或点「设置更新源」自定义地址';
+                    } else {
+                        LS.set('updateUrlConfirmed', custom);
+                        sources = [custom];
+                        sourceHost = host;
+                    }
+                } else {
+                    sources = [custom];
+                    try { sourceHost = new URL(custom).hostname; } catch (e) {}
+                }
+            } else {
+                sources = [custom];
+            }
         }
 
         fetchManifestWithFallback(sources).then(({ info, source }) => {
@@ -1173,12 +1229,12 @@
                 return;
             }
             const safeInfo = { version: latest, notes: String(info.notes || '').slice(0, 500), download: dl };
-            const card = slot ? buildUpdateCard(safeInfo, true) : null;
+            const card = slot ? buildUpdateCard(safeInfo, true, sourceHost) : null;
             if (slot && card) {
                 slot.innerHTML = '';
                 slot.appendChild(card);
             } else if (!slot) {
-                showUpdateModal(safeInfo);
+                showUpdateModal(safeInfo, sourceHost);
             }
         }).catch(e => { fail(e && e.message ? e.message : '网络异常'); });
     }
@@ -1195,10 +1251,20 @@
             toast('更新源地址无效：仅支持 https:// 开头的地址（本机调试可用 http://localhost）', '#db2828');
             return;
         }
+        if (url && !isOfficialUpdateSource(url)) {
+            let host = '';
+            try { host = new URL(url).hostname; } catch (e) {}
+            if (!window.confirm(
+                '非官方更新源二次确认\n\n来源主机：' + host + '\n完整地址：' + url
+                + '\n\n此地址不属于作者的官方 GitHub 仓库，更新清单与下载地址将由该来源控制。\n确认仍要保存并使用吗？'
+            )) return;
+        }
         if (url) {
             if (!LS.set('updateUrl', url)) { toast('保存失败：浏览器本地存储已满或被禁用', '#db2828'); return; }
+            LS.set('updateUrlConfirmed', url);
         } else {
             try { localStorage.removeItem('ojEnh_updateUrl'); } catch (e) {}
+            try { localStorage.removeItem('ojEnh_updateUrlConfirmed'); } catch (e) {}
         }
         toast(url ? '更新源已保存，正在检查…' : '已恢复默认更新源', '#2185d0');
         checkUpdate(true);
@@ -1763,12 +1829,41 @@
                 refreshVcode();
                 if (vcodeInput) vcodeInput.value = '';
             }).catch(function () {
-                // 兜底：ajax 不可用时降级为原生整页提交，保证一定能提交出去
-                log('ajax 提交失败，降级为原生提交');
+                // ajax 失败可能是网络中断，也可能是请求已到达服务器但响应丢失；
+                // 静默整页重提会重复提交，改为在页面内让用户先看状态页再决定是否重提。
+                log('ajax 提交失败，等待用户确认是否整页重提');
                 submitting = false;
                 if (submitBtn) setSubmitLabel(submitBtn, originalLabel);
-                form.setAttribute('target', '_self');
-                form.submit();
+                let box = document.getElementById('oj-submit-fallback');
+                if (!box) {
+                    box = document.createElement('div');
+                    box.id = 'oj-submit-fallback';
+                    const anchor = getForm();
+                    if (anchor && anchor.parentNode) anchor.parentNode.appendChild(box);
+                    else (document.body || document.documentElement).appendChild(box);
+                }
+                box.innerHTML = '';
+                box.style.cssText = 'margin:12px 0;padding:12px 14px;border:1px solid #f4b183;border-radius:8px;background:#fff8f0;color:#7c2d12;font:13px/1.6 sans-serif;';
+                const msg = document.createElement('div');
+                msg.textContent = '提交未收到响应：可能已提交成功，也可能未送达。为避免重复提交，建议先到状态页查看最近记录，确认后再决定是否重新提交。';
+                box.appendChild(msg);
+                const row = document.createElement('div');
+                row.style.cssText = 'margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;';
+                const statusLink = document.createElement('a');
+                statusLink.href = BASE + 'status.php';
+                statusLink.target = '_blank';
+                statusLink.rel = 'noopener noreferrer';
+                statusLink.textContent = '去状态页查看';
+                statusLink.style.cssText = 'display:inline-block;padding:7px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;text-decoration:none;font-size:13px;';
+                const retry = makeButton('重新整页提交', 'padding:7px 14px;border:none;border-radius:8px;background:#f2711c;color:#fff;cursor:pointer;font-size:13px;', () => {
+                    box.remove();
+                    form.setAttribute('target', '_self');
+                    form.submit();
+                });
+                const dismiss = makeButton('暂不提交', 'padding:7px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#475569;cursor:pointer;font-size:13px;', () => box.remove());
+                row.appendChild(statusLink); row.appendChild(retry); row.appendChild(dismiss);
+                box.appendChild(row);
+                toast('提交未收到响应，请在页面提示中确认是否重提', '#f2711c');
             });
         }
 
