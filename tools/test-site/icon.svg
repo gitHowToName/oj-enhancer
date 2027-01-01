@@ -1,19 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OJ 测试站">
+  <title>OJ 测试站</title>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3da2ee"/>
-      <stop offset="1" stop-color="#1463ae"/>
+    <!-- 背景：上亮蓝到下沉深蓝的垂直渐变 -->
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4aaef5"/>
+      <stop offset="1" stop-color="#1560ad"/>
     </linearGradient>
+    <!-- 顶部柔光 -->
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <!-- 绿色液体 -->
     <linearGradient id="liquid" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#7fe08f"/>
-      <stop offset="1" stop-color="#2fbf57"/>
+      <stop offset="0" stop-color="#93e79f"/>
+      <stop offset="1" stop-color="#2bb855"/>
     </linearGradient>
+    <clipPath id="card">
+      <rect width="64" height="64" rx="15"/>
+    </clipPath>
+    <!-- 烧瓶中心线围成的区域：液体用它裁剪，再被白色描边盖住边缘，保证与内壁严丝合缝 -->
+    <clipPath id="flask">
+      <path d="M27.5 15 V25.5 L17.2 45.2 C15.4 48.6 17.9 52.5 21.8 52.5 H42.2 C46.1 52.5 48.6 48.6 46.8 45.2 L36.5 25.5 V15 Z"/>
+    </clipPath>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
-  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2"/>
-  <path d="M27 14v13L15.6 46.4C13.5 50.6 16.4 55 21 55h22c4.6 0 7.5-4.4 5.4-8.6L37 27V14"
-        fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="21" y="8" width="22" height="7" rx="3.5" fill="#fff"/>
-  <path d="M21.6 39.5h20.8l4.2 6.9c1.4 2.9-.8 6.1-4 6.1H21.4c-3.2 0-5.4-3.2-4-6.1z" fill="url(#liquid)"/>
-  <path d="M24.8 46.3l4.5 4.5 9.4-9.9" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 圆角底板 -->
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <rect width="64" height="64" rx="15" fill="url(#shine)" clip-path="url(#card)"/>
+
+  <!-- 液体：顶部水平液面，底部随烧瓶内壁收圆 -->
+  <g clip-path="url(#flask)">
+    <rect x="0" y="34.5" width="64" height="30" fill="url(#liquid)"/>
+    <rect x="0" y="34.5" width="64" height="1.6" fill="#ffffff" opacity=".32"/>
+  </g>
+
+  <!-- 烧瓶轮廓：左右以 x=32 对称，底部圆角，整体垂直居中 -->
+  <path d="M27.5 15 V25.5 L17.2 45.2 C15.4 48.6 17.9 52.5 21.8 52.5 H42.2 C46.1 52.5 48.6 48.6 46.8 45.2 L36.5 25.5 V15"
+        fill="none" stroke="#ffffff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 瓶口 -->
+  <rect x="21.5" y="9.5" width="21" height="5" rx="2.5" fill="#ffffff"/>
+
+  <!-- 对勾：收在上窄下宽的液体梯形内，左右以 x=32 居中，上下留白约 1.5；
+       右上端点与内壁留 2 单位间隙，不贴边 -->
+  <path d="M26.6 42.2 L31.2 46.8 L37.2 39.6"
+        fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- 内描边高光 -->
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="1.5"/>
 </svg>
