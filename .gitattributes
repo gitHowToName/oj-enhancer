@@ -1,0 +1,3 @@
+# install.bat is GBK-encoded and must keep CRLF line endings on every platform.
+*.bat text eol=crlf
+*.cmd text eol=crlf
